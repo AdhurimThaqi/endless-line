@@ -1,0 +1,18 @@
+/* Design tokens: the single source for colours, fonts and spacing.
+   Starting values taken from the proposal mockups. */
+:root {
+  --bg-color: #0b1020;
+  --surface-color: #161d33;
+  --main-color: #22c5e8;
+  --accent-color: #a78bfa;
+  --text-color: #f4f6fb;
+  --text-muted: #aeb6cc;
+
+  /* Font pair: system stacks until the final pair is chosen. */
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-heading: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  --radius: 999px;
+  --space: 16px;
+  --tap-size: 44px;
+}

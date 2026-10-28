@@ -1,0 +1,26 @@
+{
+  "name": "imtech-unfolded",
+  "version": "0.1.0",
+  "description": "Handheld Web AR flyer for the HSLU Bachelor in Immersive Technologies",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "check:size": "node scripts/check-size.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://gitlab.switch.ch/hslu/edu/bachelor-immersive-technologies/webxr/hs-2026/Im-Tech-Unfolded.git"
+  },
+  "author": "Adhurim Thaqi",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@playwright/test": "1.64.1",
+    "@vitejs/plugin-basic-ssl": "2.3.0",
+    "vite": "8.3.5",
+    "vitest": "5.0.5"
+  }
+}
