@@ -1,7 +1,7 @@
 {
-  "name": "imtech-unfolded",
+  "name": "endless-line",
   "version": "0.1.0",
-  "description": "Handheld Web AR flyer for the HSLU Bachelor in Immersive Technologies",
+  "description": "Handheld Web AR experience about the history of Swiss rail",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

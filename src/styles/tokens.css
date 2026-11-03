@@ -1,10 +1,12 @@
 /* Design tokens: the single source for colours, fonts and spacing.
-   Starting values taken from the proposal mockups. */
+   Starting values taken from the proposal mockups (dark navy, rail red, orange). */
 :root {
-  --bg-color: #0b1020;
-  --surface-color: #161d33;
-  --main-color: #22c5e8;
-  --accent-color: #a78bfa;
+  --bg-color: #0f1420;
+  --surface-color: #1a2131;
+  --main-color: #d52b1e; /* fills: buttons, track accents (white text on it ≥ 4.5:1) */
+  --main-text-color: #ff5a4f; /* red text on the dark background */
+  --accent-color: #f47b20;
+  --on-main-color: #ffffff;
   --text-color: #f4f6fb;
   --text-muted: #aeb6cc;
 

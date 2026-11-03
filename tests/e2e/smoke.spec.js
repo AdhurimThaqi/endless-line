@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 const CDN_HOSTS = /aframe\.io|cdn\.jsdelivr\.net/;
 
-const loadLibraries = (page) => page.evaluate(() => window.__imtech.loadLibraries());
+const loadLibraries = (page) => page.evaluate(() => window.__endless.loadLibraries());
 
 // "already registered" is thrown, so it shows up as a page error, not a console message.
 function collectErrors(page) {
@@ -17,8 +17,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('shows the start screen', async ({ page }) => {
-  await expect(page).toHaveTitle('ImTech Unfolded');
-  await expect(page.locator('h1')).toHaveText('ImTech Unfolded');
+  await expect(page).toHaveTitle('Endless Line');
+  await expect(page.locator('h1')).toHaveText('Endless Line');
 });
 
 test('registers A-Frame and MindAR from the CDN', async ({ page }) => {
@@ -46,7 +46,7 @@ test('rejects when all sources fail', async ({ page }) => {
   await page.route(CDN_HOSTS, (route) => route.abort());
   await page.route('**/vendor/**', (route) => route.abort());
   const message = await page.evaluate(() =>
-    window.__imtech.loadLibraries().then(
+    window.__endless.loadLibraries().then(
       () => 'resolved',
       (error) => error.message,
     ),
@@ -57,7 +57,7 @@ test('rejects when all sources fail', async ({ page }) => {
 test('loads libraries once', async ({ page }) => {
   const errors = collectErrors(page);
   await page.evaluate(() =>
-    Promise.all([window.__imtech.loadLibraries(), window.__imtech.loadLibraries()]),
+    Promise.all([window.__endless.loadLibraries(), window.__endless.loadLibraries()]),
   );
   const counts = await page.evaluate(() => ({
     aframe: document.querySelectorAll('script[src$="aframe.min.js"], script[src$="aframe-1.6.0.min.js"]').length,
@@ -72,7 +72,7 @@ test('retries after MindAR failed without loading A-Frame twice', async ({ page 
   const blockMindAR = (route) => route.abort();
   await page.route('**/*mindar-image-aframe*', blockMindAR);
   const first = await page.evaluate(() =>
-    window.__imtech.loadLibraries().then(
+    window.__endless.loadLibraries().then(
       () => 'resolved',
       (error) => error.message,
     ),

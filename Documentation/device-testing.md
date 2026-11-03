@@ -11,53 +11,63 @@ Devices:
 | Check | iPhone (Safari) | Android (Chrome) | Date | Notes |
 |---|---|---|---|---|
 | Logo + title visible ≤ 1 s, no blank screen | | | | |
-| Loading bar shows progress | | | | |
+| "Loading trains… %" bar shows progress | | | | |
 | No flash of unstyled text / fonts | | | | |
 | Shared link shows preview image + title (WhatsApp / Teams) | | | | |
 
-## F2 · Start, permissions & error handling
+## F2 · Start, permissions, errors & fallback
 
 | Check | iPhone (Safari) | Android (Chrome) | Date | Notes |
 |---|---|---|---|---|
-| Camera starts only after "Start AR" | | | | |
+| Camera and sound start only after "Start AR" | | | | |
 | Camera denied → message + how to re-enable | | | | |
 | Airplane mode → message + Reload | | | | |
+| "No ticket? View in 3D" opens the 3D view | | | | |
+| Touch drag orbits the track | | | | |
 | No path ends on a black or blank screen | | | | |
 
-## F3 · Fallback
+## F3 · Ticket tracking & endless loop
 
 | Check | iPhone (Safari) | Android (Chrome) | Date | Notes |
 |---|---|---|---|---|
-| "No flyer? View in 3D" opens the 3D view | | | | |
-| Touch drag orbits the model | | | | |
-
-## F4 · Tracking
-
-| Check | iPhone (Safari) | Android (Chrome) | Date | Notes |
-|---|---|---|---|---|
-| Flyer recognised within 2 s | | | | |
+| Ticket recognised within 2 s | | | | |
 | Tracking works at 30–60 cm | | | | |
-| Scene follows the flyer when moved | | | | |
-| "Flyer lost" hint after 1 s | | | | |
+| Scene stays centred on the ticket when moved | | | | |
+| Train runs at constant speed, faces along the track | | | | |
+| No jump or stutter at the crossing / loop start | | | | |
+| "Ticket lost" hint after 1 s | | | | |
 | ≥ 30 FPS (`?debug`) | | | | |
 
-## F5 · Hotspots & info cards
+## F4 · Timeline
 
 | Check | iPhone (Safari) | Android (Chrome) | Date | Notes |
 |---|---|---|---|---|
-| Hotspots easy to hit (≥ 44 px) | | | | |
-| Tap feedback feels instant | | | | |
-| Vibration on tap (Android) | | | | |
-| Text readable (≥ 16 px) | | | | |
+| Slider usable with one thumb, snaps to 5 eras | | | | |
+| Train swap ≤ 600 ms, train keeps moving | | | | |
+| Fast dragging never shows two trains or none | | | | |
+| Year label counts to the new year | | | | |
+| Colour mood changes per era | | | | |
+| Play button runs through all eras | | | | |
 
-## F6 · End state & polish
+## F5 · Sound
 
 | Check | iPhone (Safari) | Android (Chrome) | Date | Notes |
 |---|---|---|---|---|
-| CTA opens the programme page in a new tab | | | | |
+| Sound plays after "Start AR" (iOS unlock works) | | | | |
+| Crossfade + whistle on era change | | | | |
+| Mute button works and is kept for the session | | | | |
+| Sound pauses on ticket lost / tab hidden | | | | |
+
+## F6 · Train info & polish
+
+| Check | iPhone (Safari) | Android (Chrome) | Date | Notes |
+|---|---|---|---|---|
+| Tapping the moving train opens the info card | | | | |
+| Card text readable (≥ 16 px), ✕ / backdrop close it | | | | |
+| "Ride again" + source link after the last era | | | | |
 | Screen stays on during AR | | | | |
 | No page scroll or pinch-zoom during AR | | | | |
-| Opens via the QR code on the printed flyer | | | | |
+| Opens via the QR code on the printed ticket card | | | | |
 
 ## MindAR filter values
 

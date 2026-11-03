@@ -1,10 +1,10 @@
-# ImTech Unfolded – Design Spec
+# Endless Line – Design Spec
 
-Technical design for the features in `WebXR_Project-Proposal_Adhurim-Thaqi.pdf`.
+Technical design for the features in `WebXR_Project-Proposal_Endless-Line_Adhurim-Thaqi.pdf`.
 The proposal defines *what* (features F1–F6 and their acceptance criteria); this spec
 defines *how*. Where they differ, the difference is called out explicitly.
 
-Date: 28.10.2026 · Author: Adhurim Thaqi
+Date: 03.11.2026 · Author: Adhurim Thaqi
 
 ---
 
@@ -12,56 +12,70 @@ Date: 28.10.2026 · Author: Adhurim Thaqi
 
 | Topic | Decision | Reason |
 |---|---|---|
-| AR tracking | **MindAR** (image tracking, A-Frame build) | WebXR `immersive-ar` is not available in iOS Safari. MindAR tracks via `getUserMedia` + its own computer vision in WebGL, so one build runs in Safari and Chrome. MIT licence, self-hosted. 8th Wall is commercial and being retired; AR.js image tracking is older and less stable. |
+| AR tracking | **MindAR** (image tracking, A-Frame build) | WebXR `immersive-ar` is not available in iOS Safari. MindAR tracks via `getUserMedia` + its own computer vision in WebGL, so one build runs in Safari and Chrome. MIT licence, self-hosted. |
 | 3D framework | **A-Frame 1.x** | Matches the proposal and SW02–SW04. Its events (`loaded`, `progress`, `targetFound`, `targetLost`) map directly onto the acceptance criteria. |
 | Build | **Vite + vanilla JS (ES modules)** | Fast dev server with HTTPS, hashed production build. |
 | Versions | A-Frame **1.6.0** + MindAR **1.2.5**, pinned in the script URLs; not installed from npm | MindAR's A-Frame build only works with specific A-Frame releases. Its npm package also pulls in a native `canvas` build that fails on many Windows setups. |
+| Track curve | `THREE.CatmullRomCurve3` (closed) through hand-placed points of a figure-8 | `getPointAt(u)` / `getTangentAt(u)` are arc-length parameterised → constant speed and correct heading for free (F3). |
+| Crossing | One loop of the ∞ rises to a small **bridge** over the other | A flat figure-8 makes the train drive "through itself" and the rails z-fight at the crossing. A bridge reads like a real flyover. |
+| Sound | **Howler.js** (npm, exact version pinned when F5 starts) | Crossfades (`fade()`), loops, and handles the iOS audio unlock on the first tap. |
+| Colour mood | Applied to the **virtual scene only** (light colour/intensity, material saturation, fog) | Tinting the camera feed would need a post-processing pass over MindAR's video – too costly for the gain. **Clarifies** the proposal's "sepia → full colour". |
 
 ## 2. Architecture
 
 ### 2.1 One scene, two modes
 
-The 3D content (headset, three hotspots) is defined once and built into one of two modes:
+The 3D content (ticket base, ∞ track, one train, era state) is defined once and built into one of two modes:
 
 - **AR mode** – `<a-scene mindar-image="…">`, content attached to `<a-entity mindar-image-target="targetIndex: 0">`, camera feed behind it.
-- **3D mode (fallback, F3)** – the same content at the origin, normal camera, dark background, drag to orbit. No MindAR, no camera permission.
+- **3D mode (fallback, F2)** – the same content at the origin, normal camera, dark background, drag to orbit. No MindAR, no camera permission.
 
-Both modes share the same hotspot component, the same info cards and the same progress state. This satisfies F3 "Fallback reuses the same 3D scene, hotspots and info cards".
+Both modes share the same components, timeline, sound, info cards and era state.
 
 ### 2.2 Loading order
 
 1. `index.html` contains the start screen as plain HTML + CSS (logo, title, loading bar). It is visible before any JavaScript runs → F1 "logo + title ≤ 1 s".
-2. `main.js` (small) runs feature detection (§3.2).
-3. A-Frame 1.6.0 and MindAR 1.2.5 are loaded as classic `<script>` tags, **from the CDN first** (aframe.io, jsdelivr). Only if the CDN fails, byte-identical emergency copies in `public/vendor/` are used. Both are loaded in both modes (simpler; the fallback carries ~1.7 MB it doesn't use, still within budget).
+2. `main.js` (small) runs feature detection (§3, F2).
+3. A-Frame 1.6.0 and MindAR 1.2.5 are loaded as classic `<script>` tags, **from the CDN first** (aframe.io, jsdelivr). Only if the CDN fails, byte-identical emergency copies in `public/vendor/` are used.
 4. The `<a-scene>` element is created by JavaScript **after** both libraries have loaded, so the browser never parses an unknown `<a-scene>`.
-5. The GLB loads through `<a-assets>`; its `progress` events drive the loading bar ("Loading 3D model… 72 %").
-6. On the scene's `loaded` event, the loader is hidden and the start button is enabled.
+5. The track and the **first era's train** load through `<a-assets>`; their `progress` events drive the loading bar ("Loading trains… 70 %").
+6. On the scene's `loaded` event, the loader is hidden and "Start AR" is enabled.
+7. The other four trains and all era sounds are loaded **after** the first `targetFound` (3D mode: after the scene is ready) → F6 "first era preloaded, others deferred".
 
 ### 2.3 Folder layout
 
 ```
 index.html              start screen, meta / Open Graph tags
-legal.html              Impressum + privacy note
+legal.html              Impressum + privacy note + "not affiliated with SBB"
 src/
   main.js               boot: feature detection → AR or 3D mode
-  content.js            hotspot data + card texts (single source of truth)
-  state.js              progress state (visited hotspots, end state)
+  content.js            era data + info card texts (single source of truth)
+  state.js              current era, mute state, "seen last era" flag
   scene/
     build-scene.js      creates <a-scene> and the shared content for a given mode
     ar-mode.js          MindAR config, start/stop, tracking events
     fallback-mode.js    orbit camera setup
   components/           A-Frame components, one per file
-    hotspot.js          pulse, tap feedback, visited look, emits "hotspot-tap"
+    infinity-track.js   builds the ∞ curve, rails and sleepers; exposes the curve
+    follow-track.js     moves an entity along the curve at constant speed
+    era-train.js        swaps the train model with a fade/scale transition
+    era-mood.js         light colour, saturation, fog per era
     drag-orbit.js       touch/mouse drag rotation for 3D mode
+  audio/
+    sound.js            Howler wrapper: era loops, crossfade, whistle, mute
   ui/
     loader.js           progress bar, hide on ready
     screens.js          start / scanning / error screens
+    timeline.js         era slider, year counter, Play button
     card.js             info card overlay
-    hints.js            "Point your camera…", "Tap a hotspot…", "Flyer lost…"
+    hints.js            "Point your camera at the ticket", "Ticket lost…"
   styles/
-    tokens.css          --main-color, --font and all palette/spacing variables
+    tokens.css          palette, fonts, spacing as CSS variables
     ui.css
-  assets/               headset.glb, flyer.mind, card icons (imported → hashed)
+  assets/
+    trains/             5 GLBs (Draco + WebP), imported → hashed
+    sounds/             5 era loops + whistle/chime (AAC/MP3)
+    ticket.mind         compiled MindAR target
 public/                 favicon, og-image.png
 tests/
   unit/                 Vitest
@@ -71,20 +85,22 @@ scripts/
 Documentation/
 ```
 
-**Difference from the proposal:** the proposal says "files in public/ renamed on update". Instead, models, the `.mind` target and icons live in `src/assets/` and are imported, so Vite hashes them automatically. Only the favicon and OG image stay in `public/` (they need stable URLs).
+Models, sounds and the `.mind` target live in `src/assets/` and are imported, so Vite hashes them. Only the favicon and the OG image stay in `public/` (they need stable URLs).
 
 ### 2.4 Content model (`content.js`)
 
 ```js
-export const hotspots = [
-  { id: 'vr',    label: 'VR',         title: 'Virtual Reality',            body: '…', icon: 'vr.svg',    tags: ['…'], position: '-0.6 0.4 0' },
-  { id: 'ar',    label: 'AR',         title: 'Augmented Reality',          body: '…', icon: 'ar.svg',    tags: ['…'], position: '0.6 0.4 0' },
-  { id: 'games', label: '3D & Games', title: '3D & Game Development',      body: '…', icon: 'games.svg', tags: ['…'], position: '0 0.9 0' },
+export const eras = [
+  { id: 'steam',    year: 1902, name: 'A 3/5',     nickname: null,        topSpeedKmh, builtFor, fact, model: 'trains/steam.glb',    sound: 'sounds/steam.mp3',    mood: { saturation: 0.15 } },
+  { id: 'krokodil', year: 1919, name: 'Ce 6/8 II', nickname: 'Krokodil',  … },
+  { id: 're44ii',   year: 1964, name: 'Re 4/4 II', nickname: null,        … },
+  { id: 're460',    year: 1992, name: 'Re 460',    nickname: null,        … },
+  { id: 'giruno',   year: 2019, name: 'Giruno',    nickname: null,        … },
 ];
-export const programmeUrl = '…';
+export const sourceUrl = '…'; // "Ride again" end state link (e.g. SBB Historic)
 ```
 
-Card texts, tags and the programme URL are written by Adhurim; until then they are clearly marked placeholders. Positions are tuned once the real headset model exists.
+Facts, top speeds and "built for" are written by Adhurim and checked against SBB Historic / Wikipedia (proposal footnote). Until then they are clearly marked placeholders.
 
 ## 3. Feature design
 
@@ -92,12 +108,12 @@ Card texts, tags and the programme URL are written by Adhurim; until then they a
 
 - `<title>`, favicon, `og:title`, `og:description`, `og:image` (1200×630) in `index.html`. `og:image` must be an absolute URL, so it is filled in once the hosting URL is known (milestone 09.12).
 - Critical CSS for the start screen is inlined in `index.html`. The body stays hidden (`visibility: hidden`) until `document.fonts.ready` resolves, with a 1 s timeout so slow fonts never block the screen → no FOUC/FOUT.
-- Loading bar driven by `<a-asset-item>` `progress` events (`loadedBytes / totalBytes`). Before the GLB starts, the bar shows "Loading…" without a number.
+- Loading bar driven by `<a-asset-item>` `progress` events (`loadedBytes / totalBytes`) of the track and the first train: "Loading trains… 70 %". Before the first byte, it shows "Loading…" without a number.
 - The loader hides on the `<a-scene>` `loaded` event.
 
-### F2 · Start, permissions & error handling
+### F2 · Start, permissions, errors & fallback
 
-**Feature detection on load** (pure function in `main.js`, unit-tested):
+**Feature detection on load** (pure function, unit-tested):
 
 | Check | How |
 |---|---|
@@ -105,10 +121,10 @@ Card texts, tags and the programme URL are written by Adhurim; until then they a
 | Camera API | `navigator.mediaDevices?.getUserMedia` exists |
 | WebGL | `canvas.getContext('webgl2') \|\| canvas.getContext('webgl')` |
 
-- All pass → AR mode is prepared; the start screen shows **"Start AR"** plus one sentence explaining why the camera is needed, and the link **"No flyer? View in 3D"**.
-- Any fail → 3D mode is prepared; the start screen explains briefly that AR isn't available here and offers **"View in 3D"**. If WebGL itself is missing, a static message is shown instead (no 3D at all is possible).
+- All pass → AR mode is prepared; the start screen shows **"Start AR"**, one sentence on why the camera is needed, "🔊 Best with sound on", and the link **"No ticket? View in 3D"**.
+- Any fail → 3D mode is prepared; the start screen explains briefly that AR isn't available here and offers **"View in 3D"**. If WebGL itself is missing, a static message is shown (no 3D possible).
 
-**Camera starts only after the tap:** MindAR runs with `autoStart: false`; the "Start AR" tap calls the MindAR system's `start()`.
+**Camera and sound start only after the tap:** MindAR runs with `autoStart: false`; the "Start AR" tap calls the MindAR system's `start()` and unlocks Howler's audio context in the same gesture (required on iOS Safari).
 
 MindAR's own UI is turned off (`uiLoading: no; uiScanning: no; uiError: no`); all screens are our own.
 
@@ -117,49 +133,64 @@ MindAR's own UI is turned off (`uiLoading: no; uiScanning: no; uiError: no`); al
 | Failure | Detected by | User sees |
 |---|---|---|
 | Camera denied / unavailable | MindAR `arError` event | Human message + how to re-enable the camera in Safari / Chrome settings + "View in 3D" + "Try again" |
-| No internet / model fails | `<a-asset-item>` `error` event, failed dynamic `import()` | "Couldn't load the 3D content. Check your connection." + **Reload** |
+| No internet / model fails | `<a-asset-item>` `error`, failed `import()` | "Couldn't load the trains. Check your connection." + **Reload** |
 | No WebGL | feature detection | Static message, no reload loop |
 
-Switching from AR to 3D mode after a failure removes the AR scene and builds the fallback scene; the GLB comes from the browser cache.
+**Fallback (3D mode):** built by `build-scene.js` with `mode: 'fallback'`. The `drag-orbit` component (own, small) rotates the content root around Y and tilts it within limits, via Pointer Events (touch + mouse). Reachable from the start screen and from the camera error screen. Switching from AR to 3D after a failure removes the AR scene and builds the fallback scene; GLBs come from the browser cache.
 
-### F3 · Fallback: 3D view without AR
+Failure paths tested: denied permission, airplane mode, broken file name.
 
-- Built by `build-scene.js` with `mode: 'fallback'`.
-- `drag-orbit` component (own, small – avoids a third-party orbit-controls package with its own A-Frame version constraints): pointer drag rotates the content root around the Y axis and tilts it within limits. Works with touch and mouse via Pointer Events.
-- Reachable from the start screen ("No flyer? View in 3D") and from the camera error screen.
-- Must work in desktop Chrome, Safari and Firefox without a camera.
+### F3 · Track the ticket & the endless loop
 
-### F4 · Track the flyer & guide the user
-
+**Tracking**
 - AR state machine: `searching` → `tracking` → `lost` → `tracking` …
-- `searching`: scan frame + hint "Point your camera at the flyer" (shown after `arReady`).
-- `targetFound` → hide hint, show content, show "Tap a hotspot to explore" (until the first tap).
-- `targetLost` → start a 1 s timer; if no `targetFound` within 1 s, show "Flyer lost, point at it again" + scan frame. A brief loss therefore never flickers the UI.
+- `searching`: scan frame + hint "Point your camera at the ticket" (shown after `arReady`).
+- `targetFound` → hide hint, show scene, resume sound.
+- `targetLost` → start a 1 s timer; if no `targetFound` within 1 s, show "Ticket lost, point at it again" + scan frame and pause sound. A brief loss never flickers the UI.
   **Note:** MindAR hides the target's content immediately on `targetLost`; only the hint waits for 1 s.
-- Smoothing: `filterMinCF` and `filterBeta` are set in `ar-mode.js` and tuned on real devices; the final values are recorded in `device-testing.md`.
-- Performance target ≥ 30 FPS on two mid-range phones, measured with A-Frame's `stats` component in a debug build (`?debug` in the URL).
+- Smoothing: `filterMinCF` and `filterBeta` tuned on real devices; final values recorded in `device-testing.md`.
 
-### F5 · Interactive hotspots & info cards
+**The ∞ track (`infinity-track`)**
+- Closed `CatmullRomCurve3` through ~16 points of a lemniscate, scaled to the A6 ticket (≈ 0.9 × 0.45 target units). One loop's points near the crossing get a small `y` lift (bridge).
+- Rails: two thin `TubeGeometry`s offset left/right of the curve (using tangent × up). Sleepers: one `InstancedMesh` placed every n cm along `getPointAt` → one draw call.
+- The component stores the curve and its length on the entity so other components can read it.
 
-- `hotspot` component on each hotspot entity:
-  - idle: gentle pulse animation (scale), clearly tappable look;
-  - tap (within 100 ms): scale + colour change, `navigator.vibrate?.(15)`;
-  - visited: check mark / different colour.
-- Tapping uses `cursor="rayOrigin: mouse"` + `raycaster="objects: .hotspot"` on the scene (touch produces mouse events). Each hotspot has an invisible hit sphere sized so its on-screen target is ≥ 44 × 44 px at 30–60 cm.
-- A tap emits `hotspot-tap` with the hotspot `id`; `state.js` marks it visited, `card.js` opens the card.
-- **Info card:** HTML bottom sheet above the canvas (`role="dialog"`, `aria-modal`), opens with a CSS transition ≤ 300 ms. Only one card at a time. Closes with ✕ or a tap on the backdrop. Contents: icon, title, body (≤ 40 words), tags, and "FOCUS n / 3".
-- Progress counter "n / 3 explored" at the top of the AR / 3D screen.
-- Text ≥ 16 px, touch targets ≥ 44 × 44 px, colours checked against WCAG AA.
+**The endless loop (`follow-track`)**
+- Each frame: `u = (u + speed · dt / length) mod 1`; position = `getPointAt(u)`; heading = `lookAt(position + getTangentAt(u))`.
+- `mod 1` on a closed curve → no jump at the loop start; arc-length sampling → constant speed through the crossing.
+- `dt` is clamped (e.g. ≤ 100 ms) so the train doesn't teleport after a tab switch.
+- Performance target ≥ 30 FPS on two mid-range phones, measured with A-Frame's `stats` component in a debug build (`?debug`).
 
-### F6 · End state, legal & production polish
+### F4 · Timeline: travel through five eras
 
-- When all 3 are visited: an end card with **"Discover the programme ↗"** (`target="_blank" rel="noopener"`) and **"Explore again"** (resets `state.js`).
-- A small "Impressum · Privacy" link on every screen → `legal.html` (a second Vite page). Privacy note: camera images stay on the device; no analytics, no cookies. Text written by Adhurim.
-- Viewport: `width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover`; `touch-action: none` and `overscroll-behavior: none` while in AR / 3D mode.
-- Screen Wake Lock: requested after "Start AR", re-requested on `visibilitychange`, ignored silently where unsupported.
-- Deferred loading: card icons and end-state assets are loaded after the first `targetFound` (in 3D mode: after the scene is ready).
-- Budgets: all GLBs Draco-compressed (+ WebP textures via `gltf-transform`), ≤ 2 MB total; initial load ≤ 5 MB. Checked by `scripts/check-size.js` after each build.
-- One design system: palette and font pair as CSS variables in `tokens.css`; one button class used everywhere.
+- `timeline.js`: a native `<input type="range">` (accessible, one-thumb friendly) with 5 snap stops and era year labels; handle ≥ 44 px via CSS.
+- On change, `state.setEra(index)` emits `era-change`; `era-train`, `era-mood`, `sound.js` and the year label listen to it.
+- **Train swap (`era-train`):** one train entity on the track; its model child is swapped. Old model scales/fades out, new one in, total ≤ 600 ms. `follow-track` keeps running on the parent, so the train keeps moving.
+- **Fast dragging:** each change gets a token; a transition only commits if its token is still the latest, and any running transition is finished immediately before a new one starts → never two trains or none.
+- **Year counter:** the label tweens from the old to the new year over the transition duration.
+- **Colour mood (`era-mood`):** per era `mood.saturation` (sepia 1902 → full colour 2019) applied to track/scene materials, plus light colour and fog tint.
+- **Play button:** auto-advances every ≈ 5 s, stops on any manual slider input.
+- Models not loaded yet (deferred) → a short "Loading train…" on the label; the current train stays until the new one is ready.
+
+### F5 · Sound
+
+- `sound.js` wraps Howler: one looping `Howl` per era (steam, early electric, modern), plus a short whistle / chime.
+- Era change → `fade()` old loop out, new loop in, ≤ 1 s, and play the whistle once.
+- Audio unlocked by the "Start AR" / "View in 3D" tap.
+- Mute button always visible; the choice is stored in `sessionStorage` (try/catch) for the session.
+- Pause on tracking lost (> 1 s) and on `visibilitychange` → hidden; resume when back.
+- Files: CC0 or own recordings, AAC/MP3, ≤ 300 KB each (checked by `check-size.js`). Licences listed in `legal.html`.
+
+### F6 · Train info, end state & production polish
+
+- Tapping the train: `cursor="rayOrigin: mouse"` + `raycaster="objects: .train-hit"`; an invisible hit box around the train makes it easy to hit despite movement.
+- **Info card:** HTML bottom sheet above the canvas (`role="dialog"`, `aria-modal`), CSS transition ≤ 300 ms. Shows "ERA n / 5 · year", name, nickname, top speed, built for, one-sentence fact, "Now playing: …", and **"Next era → year"**. Closes with ✕ or a tap on the backdrop. Text ≥ 16 px, targets ≥ 44 px.
+- **End state:** after reaching the last era, the card offers **"Ride again"** (back to era 1) and a link to the source (`target="_blank" rel="noopener"`).
+- "Impressum · Privacy · not affiliated with SBB" link on every screen → `legal.html`. Privacy note: camera images stay on the device; no analytics, no cookies.
+- Viewport: `width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover`; `touch-action: none` and `overscroll-behavior: none` while in AR / 3D mode (except on the slider).
+- Screen Wake Lock: requested after the start tap, re-requested on `visibilitychange`, ignored silently where unsupported.
+- Budgets: all train GLBs Draco-compressed (+ WebP textures via `gltf-transform`), ≤ 3 MB total; each audio file ≤ 300 KB. Checked by `scripts/check-size.js` after each build.
+- One design system: palette and font pair as CSS variables in `tokens.css`; one button class used everywhere. No SBB logos or wordmarks.
 
 ## 4. Testing
 
@@ -167,23 +198,22 @@ Switching from AR to 3D mode after a failure removes the AR scene and builds the
 
 **Vitest (unit):**
 - feature detection → correct mode for every combination of HTTPS / camera / WebGL;
-- `state.js` → visiting, "n / 3", end state after 3/3, reset by "Explore again";
-- `content.js` → each card has title, icon and ≤ 40 words; exactly 3 hotspots with unique ids.
+- ∞ curve → closed, constant-speed sampling (equal step lengths), heading follows the tangent, no jump at `u = 0/1`;
+- `state.js` → era changes, latest-wins token, end state after the last era, "Ride again" reset;
+- `content.js` → 5 eras in year order, unique ids, each with name, model, sound and a one-sentence fact;
+- `budgets.js` → GLB and audio limits.
 
 **Playwright (end-to-end, against the production build):**
-- fallback opens and a hotspot opens a card in Chromium, Firefox and WebKit;
+- fallback opens; the slider changes the year label; tapping the train opens a card (Chromium, Firefox, WebKit);
+- fast slider input never leaves two trains or none in the scene;
 - camera permission denied → error message and working "View in 3D";
-- offline / broken model URL (request blocked via routing) → load error + Reload button;
-- every failure path ends on visible UI (no blank screen).
+- offline / broken model URL (request blocked via routing) → load error + Reload button.
 
-**Size check:** `scripts/check-size.js` fails the build check if GLBs > 2 MB or the initial load > 5 MB.
-
-Not automated on purpose: real tracking (faking a camera feed costs a lot and proves little) and visual screenshot comparisons.
+Not automated on purpose: real tracking (faking a camera feed costs a lot and proves little), audio output, and visual screenshot comparisons.
 
 ### 4.2 Manual on real devices
 
-`Documentation/device-testing.md` – a checklist per feature, run weekly on iPhone (Safari) and Android (Chrome):
-recognition ≤ 2 s, 30–60 cm range, "lost" hint after 1 s, ≥ 30 FPS, touch targets, vibration, wake lock, no pinch-zoom, airplane mode, camera denied. Results and the tuned MindAR values are written down there as evidence for the oral report.
+`Documentation/device-testing.md` – a checklist per feature, run weekly on iPhone (Safari) and Android (Chrome). Results and the tuned MindAR values are written down there as evidence for the oral report.
 
 ## 5. Development workflow
 
@@ -193,20 +223,22 @@ recognition ≤ 2 s, 30–60 cm range, "lost" hint after 1 s, ≥ 30 FPS, touch 
 
 | Milestone | Content |
 |---|---|
-| 28.10 | this spec, Vite + A-Frame + MindAR install, folder layout, tokens, test tooling |
-| 04.11 | F1, F2 |
-| 18.11 | F4 + first 3D scene |
-| 25.11 | F5 |
-| 02.12 | F3, F6 |
-| 09.12 | hosting, OG image URL, failure-path + device testing |
+| 30.10 | revised proposal, repo, Vite + A-Frame + MindAR loading, test tooling |
+| 04.11 | F1 loader · F2 start, errors, fallback |
+| 18.11 | F3 ticket tracking + ∞ loop with 1 train |
+| 25.11 | F4 timeline + all 5 trains |
+| 02.12 | F5 sound · F6 info cards & polish |
+| 09.12 | hosting, OG image URL, failure-path & device testing |
+| 16.12 | demo station & oral report |
 
 ## 6. Inputs provided by Adhurim
 
-- Headset model (Blender → GLB). Until then: a placeholder built from A-Frame primitives.
-- Flyer artwork and the compiled `flyer.mind` target. Until then: a placeholder target image.
-- Final card texts, tags, icons, programme URL, Impressum / privacy text.
+- 5 low-poly train models (Blender → GLB), one shared base mesh. Until then: placeholder trains built from A-Frame primitives in the era's colour.
+- Ticket card artwork (A6) and the compiled `ticket.mind` target. Until then: a placeholder target image.
+- Era facts, top speeds, "built for", source link, Impressum / privacy text.
+- Era sounds (CC0 or own recordings).
 - Choice of hosting (SW08 approach, Netlify as fallback).
 
 ## 7. Out of scope
 
-The stretch goals (multiple targets, DE/EN toggle, intro animation & sound) are not part of this spec. They start only once F1–F6 are done and get their own design then.
+The stretch goals (scenery per era, DE/FR/IT/EN, pinch/rotate gestures) are not part of this spec. They start only once F1–F6 are done and get their own design then.

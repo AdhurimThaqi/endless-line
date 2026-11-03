@@ -1,10 +1,12 @@
-# ImTech Unfolded
+# Endless Line
 
-A handheld Web AR flyer for the HSLU Bachelor in Immersive Technologies. Point a phone at the printed A5 flyer and the study programme unfolds in 3D on top of it: a floating XR headset with three hotspots (Virtual Reality, Augmented Reality, 3D & Game Development) that open short info cards. It runs in the phone's browser; no app download is needed.
+A handheld Web AR experience about the history of Swiss rail. Scan the ticket card and a looping figure-8 track appears on it. A train runs on it endlessly and changes era as you drag through time, from 1902 to today. It runs in the phone's browser; no app download is needed.
+
+Unofficial student project for I.BA_WEBXR (HSLU), not affiliated with SBB.
 
 Built with A-Frame 1.6.0, MindAR 1.2.5 (image tracking) and Vite.
 
-- Project proposal: [`Documentation/WebXR_Project-Proposal_Adhurim-Thaqi.pdf`](Documentation/WebXR_Project-Proposal_Adhurim-Thaqi.pdf)
+- Project proposal: [`Documentation/WebXR_Project-Proposal_Endless-Line_Adhurim-Thaqi.pdf`](Documentation/WebXR_Project-Proposal_Endless-Line_Adhurim-Thaqi.pdf)
 - Technical design: [`Documentation/design-spec.md`](Documentation/design-spec.md)
 - Device test log: [`Documentation/device-testing.md`](Documentation/device-testing.md)
 
@@ -34,6 +36,6 @@ The camera only works over HTTPS, so the dev server uses a self-signed certifica
 | `npm run preview` | Serve the production build over HTTPS |
 | `npm test` | Unit tests (Vitest) |
 | `npm run test:e2e` | Browser tests in Chromium, Firefox and WebKit (Playwright) |
-| `npm run check:size` | Check the build against the size budgets (models ≤ 2 MB, total ≤ 5 MB) |
+| `npm run check:size` | Check the build against the size budgets (trains ≤ 3 MB, each sound ≤ 300 KB, total ≤ 8 MB) |
 
 Author: Adhurim Thaqi
