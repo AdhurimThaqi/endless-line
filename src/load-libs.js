@@ -55,8 +55,13 @@ function once(load) {
 const loadAFrame = once(() => loadScript(AFRAME_SOURCES));
 const loadMindAR = once(() => loadScript(MINDAR_SOURCES));
 
-/** Loads A-Frame, then MindAR. Safe to call repeatedly; a failed load can be retried. */
-export async function loadLibraries() {
+/**
+ * Loads A-Frame, then MindAR. Safe to call repeatedly; a failed load can be retried.
+ * @param {(loaded: number, total: number) => void} [onStep] called after each library
+ */
+export async function loadLibraries(onStep = () => {}) {
   await loadAFrame();
+  onStep(1, 2);
   await loadMindAR();
+  onStep(2, 2);
 }

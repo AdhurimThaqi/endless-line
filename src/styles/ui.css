@@ -15,6 +15,10 @@ body {
   line-height: 1.5;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 a {
   color: var(--accent-color);
 }
@@ -26,8 +30,17 @@ a {
   align-items: center;
   justify-content: center;
   gap: var(--space);
-  padding: calc(var(--space) * 2) var(--space);
+  padding: calc(var(--space) * 2) var(--space) calc(var(--space) * 4);
   text-align: center;
+}
+
+/* Full-screen layer above the 3D view. */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  overflow-y: auto;
+  background: radial-gradient(ellipse at 50% 20%, #24141a 0%, var(--bg-color) 60%);
 }
 
 .screen--text {
@@ -36,6 +49,16 @@ a {
   margin: 0 auto;
   text-align: left;
   align-items: stretch;
+}
+
+.logo {
+  width: min(60vw, 220px);
+  height: auto;
+  color: var(--main-color);
+}
+
+.logo-train {
+  fill: var(--main-text-color);
 }
 
 .title {
@@ -50,23 +73,30 @@ a {
 }
 
 .lead,
-.status {
+.note,
+.status,
+.sound-hint {
   margin: 0;
   max-width: 22rem;
   color: var(--text-muted);
 }
 
-.legal-link {
-  position: absolute;
-  bottom: var(--space);
-  font-size: 0.875rem;
+.note,
+.sound-hint,
+.status {
+  font-size: 0.9375rem;
 }
 
-.legal-link a {
-  display: inline-block;
-  min-height: var(--tap-size);
-  line-height: var(--tap-size);
-  color: var(--text-muted);
+.actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--space) / 2);
+  width: min(100%, 20rem);
+}
+
+.actions .btn {
+  width: 100%;
 }
 
 /* One button style for the whole app. */
@@ -83,4 +113,155 @@ a {
   font: 600 1rem var(--font);
   text-decoration: none;
   cursor: pointer;
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: progress;
+}
+
+.btn--secondary {
+  background: var(--surface-color);
+  color: var(--text-color);
+}
+
+.link-btn {
+  min-height: var(--tap-size);
+  padding: 0 var(--space);
+  border: 0;
+  background: none;
+  color: var(--text-color);
+  font: 500 1rem var(--font);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.link-btn:disabled {
+  opacity: 0.45;
+  cursor: progress;
+}
+
+.btn:focus-visible,
+.link-btn:focus-visible,
+a:focus-visible {
+  outline: 3px solid var(--accent-color);
+  outline-offset: 3px;
+}
+
+.loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: min(70%, 14rem);
+}
+
+.loader-bar {
+  width: 100%;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--surface-color);
+  overflow: hidden;
+}
+
+.loader-fill {
+  display: block;
+  width: 0%;
+  height: 100%;
+  background: var(--main-color);
+  transition: width 0.2s ease-out;
+}
+
+.message-title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+.message-steps {
+  margin: 0;
+  padding: 0;
+  max-width: 22rem;
+  list-style: none;
+  text-align: left;
+  color: var(--text-muted);
+}
+
+.message-steps li + li {
+  margin-top: calc(var(--space) / 2);
+}
+
+.message-steps strong {
+  color: var(--text-color);
+}
+
+.legal-link {
+  position: absolute;
+  bottom: var(--space);
+  left: var(--space);
+  right: var(--space);
+  font-size: 0.875rem;
+}
+
+.legal-link a {
+  display: inline-block;
+  min-height: var(--tap-size);
+  line-height: var(--tap-size);
+  color: var(--text-muted);
+}
+
+/* 3D / AR view: fills the screen behind the overlays. MindAR puts its camera video in here too. */
+.xr {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.xr a-scene,
+.xr canvas {
+  touch-action: none;
+}
+
+body.is-xr {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.hud {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.hint {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + var(--space) * 2);
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 8px 18px;
+  max-width: calc(100% - var(--space) * 2);
+  border-radius: var(--radius);
+  background: rgb(15 20 32 / 0.8);
+  color: var(--text-color);
+  font-size: 1rem;
+  text-align: center;
+}
+
+.hud-legal {
+  position: absolute;
+  bottom: calc(env(safe-area-inset-bottom) + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  min-height: var(--tap-size);
+  line-height: var(--tap-size);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+  pointer-events: auto;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.8);
 }

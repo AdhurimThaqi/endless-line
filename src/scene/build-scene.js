@@ -1,0 +1,127 @@
+// Builds the <a-scene> for one of two modes. The content (ticket + train) is the same in both;
+// only the frame around it differs.
+//   ar       – MindAR image tracking, camera starts later via startAr()
+//   fallback – fixed camera, dark background, drag to orbit (no camera permission)
+
+const TRAIN_SCALE = 0.3; // train models are 1.0 long; the ticket is 1.0 wide
+
+function el(tag, attrs = {}, children = []) {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
+  node.append(...children);
+  return node;
+}
+
+/** The shared content, built Y-up with the ticket lying in the XZ plane. */
+function buildContent({ showTicket }) {
+  const children = [
+    el('a-entity', {
+      id: 'train',
+      class: 'train',
+      scale: `${TRAIN_SCALE} ${TRAIN_SCALE} ${TRAIN_SCALE}`,
+      rotation: '0 90 0', // model front is +Z; run along the ticket's long side
+    }),
+  ];
+  if (showTicket) {
+    // Stand-in for the printed ticket, only where there is no real one.
+    children.unshift(
+      el('a-plane', { width: 1, height: 0.55, rotation: '-90 0 0', position: '0 -0.002 0', color: '#1a2131' }),
+      el('a-plane', { width: 1, height: 0.06, rotation: '-90 0 0', position: '0 -0.001 -0.245', color: '#d52b1e' }),
+    );
+  }
+  return el('a-entity', { id: 'content' }, children);
+}
+
+/**
+ * Creates the scene inside `container` and resolves once it (and the first train) has loaded.
+ * @param {{ container: HTMLElement, mode: 'ar' | 'fallback', trainUrl: string, targetUrl?: string,
+ *           onProgress?: (fraction: number | null) => void }} options
+ * @returns {Promise<HTMLElement>} the <a-scene>
+ */
+export function buildScene({ container, mode, trainUrl, targetUrl, onProgress = () => {} }) {
+  const trainAsset = el('a-asset-item', { id: 'train-model', src: trainUrl });
+  // Long timeout: the loading screen should wait for the real model, not give up after 3 s.
+  const assets = el('a-assets', { timeout: '60000' }, [trainAsset]);
+  const lights = [
+    el('a-entity', { light: 'type: ambient; intensity: 0.9; color: #ffffff' }),
+    el('a-entity', { light: 'type: directional; intensity: 1.6; color: #fff4e6', position: '0.5 1.5 1' }),
+  ];
+
+  const scene = el('a-scene', {
+    embedded: '',
+    renderer: 'antialias: true; colorManagement: true',
+    'vr-mode-ui': 'enabled: false',
+    'device-orientation-permission-ui': 'enabled: false',
+    'loading-screen': 'enabled: false',
+    'data-mode': mode,
+  });
+
+  if (mode === 'ar') {
+    scene.setAttribute(
+      'mindar-image',
+      `imageTargetSrc: ${targetUrl}; autoStart: false; uiLoading: no; uiScanning: no; uiError: no`,
+    );
+    const content = buildContent({ showTicket: false });
+    // MindAR's target lies in the XY plane facing the camera; tip our Y-up content onto it.
+    content.setAttribute('rotation', '90 0 0');
+    scene.append(
+      assets,
+      el('a-camera', { position: '0 0 0', 'look-controls': 'enabled: false', 'wasd-controls': 'enabled: false' }),
+      ...lights,
+      el('a-entity', { 'mindar-image-target': 'targetIndex: 0' }, [content]),
+    );
+  } else {
+    scene.setAttribute('background', 'color: #0f1420');
+    const content = buildContent({ showTicket: true });
+    content.setAttribute('drag-orbit', 'yaw: -25; tilt: 0');
+    scene.append(
+      assets,
+      el('a-entity', {
+        camera: '',
+        position: '0 0.55 1.15',
+        rotation: '-25 0 0',
+        'look-controls': 'enabled: false',
+        'wasd-controls': 'enabled: false',
+      }),
+      ...lights,
+      content,
+    );
+  }
+
+  const train = scene.querySelector('#train');
+  const fail = () => new Error(`Could not load ${trainUrl}`);
+
+  // The scene's `loaded` fires before gltf-model has parsed the GLB, so wait for both.
+  const sceneLoaded = new Promise((resolve) => scene.addEventListener('loaded', resolve, { once: true }));
+  const trainLoaded = new Promise((resolve, reject) => {
+    train.addEventListener('model-loaded', resolve, { once: true });
+    train.addEventListener('model-error', () => reject(fail()), { once: true });
+    trainAsset.addEventListener('error', () => reject(fail()), { once: true });
+  });
+  trainAsset.addEventListener('progress', (event) => {
+    const { loadedBytes, totalBytes } = event.detail;
+    onProgress(totalBytes > 0 ? loadedBytes / totalBytes : null);
+  });
+
+  container.append(scene);
+  // Set only now: '#train-model' is looked up in the document, so the scene must be attached first.
+  train.setAttribute('gltf-model', '#train-model');
+  return Promise.all([sceneLoaded, trainLoaded]).then(() => scene);
+}
+
+/** Stops MindAR safely and removes the scene. */
+export function destroyScene(scene) {
+  if (!scene) return;
+  const system = scene.systems?.['mindar-image-system'];
+  if (system) {
+    try {
+      system.stop();
+    } catch {
+      // stop() throws when the camera never started (e.g. permission denied).
+    }
+    system.video?.remove();
+    // MindAR calls stop() again when its component is removed; make that a no-op.
+    system.stop = () => {};
+  }
+  scene.remove();
+}

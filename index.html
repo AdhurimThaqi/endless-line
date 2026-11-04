@@ -11,17 +11,97 @@
       name="description"
       content="124 years of Swiss rail, on your table. Scan the ticket card and watch a train travel from 1902 to today."
     />
+    <meta name="theme-color" content="#0f1420" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+
+    <!-- Share preview. og:image needs an absolute URL, added once hosting is known (milestone 09.12). -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Endless Line" />
+    <meta
+      property="og:description"
+      content="124 years of Swiss rail, on your table. Scan the ticket card and watch a train travel from 1902 to today."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- No flash of unstyled text: hide the page until fonts are ready, at most 0.6 s (logo must show within 1 s). -->
+    <style>
+      .is-preparing body { visibility: hidden; }
+    </style>
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var show = function () { root.classList.remove('is-preparing'); };
+        root.classList.add('is-preparing');
+        setTimeout(show, 600);
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(show, show);
+        else show();
+      })();
+    </script>
+
+    <!-- Linked (not imported from JS) so the start screen is styled before any script runs. -->
+    <link rel="stylesheet" href="/src/styles/tokens.css" />
+    <link rel="stylesheet" href="/src/styles/ui.css" />
   </head>
   <body>
-    <main id="start-screen" class="screen">
+    <main id="start-screen" class="screen overlay" data-mode="ar">
+      <svg class="logo" viewBox="0 0 200 100" aria-hidden="true">
+        <path
+          d="M100 50C80 18 22 18 22 50s58 32 78 0 78-32 78 0-58 32-78 0Z"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="9"
+          stroke-dasharray="10 7"
+          stroke-linejoin="round"
+        />
+        <rect class="logo-train" x="134" y="70" width="34" height="16" rx="5" />
+      </svg>
       <h1 class="title">Endless <span class="title-accent">Line</span></h1>
       <p class="lead">124 years of Swiss rail, on your table.</p>
-      <p id="status" class="status" aria-live="polite">Loading…</p>
+      <p id="mode-note" class="note">The camera is used to find the ticket.</p>
+
+      <div class="actions">
+        <button id="start-ar" class="btn" type="button" disabled>Start AR</button>
+        <button id="view-3d" class="btn" type="button" disabled hidden>View in 3D</button>
+        <button id="view-3d-link" class="link-btn" type="button" disabled>No ticket? View in 3D</button>
+      </div>
+      <p class="sound-hint">🔊 Best with sound on</p>
+
+      <div class="loader" id="loader">
+        <div
+          class="loader-bar"
+          role="progressbar"
+          aria-label="Loading"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="0"
+        >
+          <span class="loader-fill" id="loader-fill"></span>
+        </div>
+        <p id="status" class="status" aria-live="polite">Loading…</p>
+      </div>
+
       <footer class="legal-link">
         <a href="/legal.html">Impressum · Privacy · Student project, not SBB</a>
       </footer>
     </main>
+
+    <section id="message-screen" class="screen overlay" role="alertdialog" aria-labelledby="message-title" hidden>
+      <h2 id="message-title" class="message-title"></h2>
+      <p id="message-body" class="lead"></p>
+      <ul id="message-steps" class="message-steps"></ul>
+      <div id="message-actions" class="actions"></div>
+      <footer class="legal-link">
+        <a href="/legal.html">Impressum · Privacy · Student project, not SBB</a>
+      </footer>
+    </section>
+
+    <div id="xr" class="xr"></div>
+
+    <div id="hud" class="hud" hidden>
+      <p id="hint" class="hint" aria-live="polite" hidden></p>
+      <a class="hud-legal" href="/legal.html">Impressum · Privacy · not SBB</a>
+    </div>
+
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
