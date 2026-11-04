@@ -9,6 +9,7 @@ Built with A-Frame 1.6.0, MindAR 1.2.5 (image tracking) and Vite.
 - Project proposal: [`Documentation/WebXR_Project-Proposal_Endless-Line_Adhurim-Thaqi.pdf`](Documentation/WebXR_Project-Proposal_Endless-Line_Adhurim-Thaqi.pdf)
 - Technical design: [`Documentation/design-spec.md`](Documentation/design-spec.md)
 - Device test log: [`Documentation/device-testing.md`](Documentation/device-testing.md)
+- Technology decisions and evidence: [`Documentation/discussion.md`](Documentation/discussion.md)
 
 ## Getting started
 
