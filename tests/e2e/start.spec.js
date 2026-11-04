@@ -156,3 +156,38 @@ test.describe('F2 · 3D fallback', () => {
     expect(await yaw()).toBeGreaterThan(before);
   });
 });
+
+test.describe('F3 · the endless loop', () => {
+  test('the ∞ track is built: rails, sleepers, viaduct with arches and piers', async ({ page }) => {
+    await page.goto('/');
+    await open3d(page);
+    const parts = await page.evaluate(() => {
+      const names = [];
+      document.querySelector('#track').object3D.traverse((node) => node.geometry && names.push(node.name));
+      return names;
+    });
+    expect(parts).toEqual(
+      expect.arrayContaining(['rail-left', 'rail-right', 'sleepers', 'embankment', 'viaduct', 'arches', 'piers']),
+    );
+  });
+
+  test('the train drives along the track and its wheels turn', async ({ page }) => {
+    await page.goto('/');
+    await open3d(page);
+    const sample = () =>
+      page.evaluate(() => {
+        const train = document.querySelector('#train');
+        let wheel = null;
+        train.object3D.traverse((node) => {
+          if (!wheel && /^wheel/.test(node.name)) wheel = node.rotation.x;
+        });
+        return { position: train.object3D.position.toArray(), u: train.components['follow-track'].u, wheel };
+      });
+    const before = await sample();
+    await page.waitForTimeout(600);
+    const after = await sample();
+    expect(after.u).not.toBe(before.u);
+    expect(Math.hypot(...after.position.map((v, i) => v - before.position[i]))).toBeGreaterThan(0.005);
+    expect(after.wheel).not.toBe(before.wheel);
+  });
+});

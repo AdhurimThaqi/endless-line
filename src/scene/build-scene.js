@@ -1,9 +1,9 @@
-// Builds the <a-scene> for one of two modes. The content (ticket + train) is the same in both;
+// Builds the <a-scene> for one of two modes. The content (track + train) is the same in both;
 // only the frame around it differs.
 //   ar       – MindAR image tracking, camera starts later via startAr()
 //   fallback – fixed camera, dark background, drag to orbit (no camera permission)
 
-const TRAIN_SCALE = 0.3; // train models are 1.0 long; the ticket is 1.0 wide
+const TRAIN_SCALE = 0.2; // train models are 1.0 long; the ticket is 1.0 wide. The track is sized for this.
 
 function el(tag, attrs = {}, children = []) {
   const node = document.createElement(tag);
@@ -12,14 +12,15 @@ function el(tag, attrs = {}, children = []) {
   return node;
 }
 
-/** The shared content, built Y-up with the ticket lying in the XZ plane. */
+/** The shared content (∞ track + train), built Y-up with the ticket lying in the XZ plane. */
 function buildContent({ showTicket }) {
   const children = [
+    el('a-entity', { id: 'track', 'infinity-track': '' }),
     el('a-entity', {
       id: 'train',
       class: 'train',
       scale: `${TRAIN_SCALE} ${TRAIN_SCALE} ${TRAIN_SCALE}`,
-      rotation: '0 90 0', // model front is +Z; run along the ticket's long side
+      'follow-track': 'track: #track',
     }),
   ];
   if (showTicket) {

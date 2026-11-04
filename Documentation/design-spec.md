@@ -16,8 +16,8 @@ Date: 03.11.2026 · Author: Adhurim Thaqi
 | 3D framework | **A-Frame 1.x** | Matches the proposal and SW02–SW04. Its events (`loaded`, `progress`, `targetFound`, `targetLost`) map directly onto the acceptance criteria. |
 | Build | **Vite + vanilla JS (ES modules)** | Fast dev server with HTTPS, hashed production build. |
 | Versions | A-Frame **1.6.0** + MindAR **1.2.5**, pinned in the script URLs; not installed from npm | MindAR's A-Frame build only works with specific A-Frame releases. Its npm package also pulls in a native `canvas` build that fails on many Windows setups. |
-| Track curve | `THREE.CatmullRomCurve3` (closed) through hand-placed points of a figure-8 | `getPointAt(u)` / `getTangentAt(u)` are arc-length parameterised → constant speed and correct heading for free (F3). |
-| Crossing | One loop of the ∞ rises to a small **bridge** over the other | A flat figure-8 makes the train drive "through itself" and the rails z-fight at the crossing. A bridge reads like a real flyover. |
+| Track curve | Own pure-JS curve built from curvature, like real track: straight → transition curve → arc (`src/track/infinity-curve.js`) | Curvature never jumps (no kinks), tightest radius as wide as the ticket allows (0.17 > train length 0.2 × bogie spacing), arc-length table → constant speed. No three.js inside → unit-testable. |
+| Crossing | One half of the ∞ climbs onto a **stone arch viaduct** over the other | A flat figure-8 makes the train drive "through itself" and the rails z-fight at the crossing. A viaduct reads like a real flyover (and like the Landwasser Viaduct). |
 | Sound | **Howler.js** (npm, exact version pinned when F5 starts) | Crossfades (`fade()`), loops, and handles the iOS audio unlock on the first tap. |
 | Colour mood | Applied to the **virtual scene only** (light colour/intensity, material saturation, fog) | Tinting the camera feed would need a post-processing pass over MindAR's video – too costly for the gain. **Clarifies** the proposal's "sepia → full colour". |
 
@@ -55,9 +55,11 @@ src/
     build-scene.js      creates <a-scene> and the shared content for a given mode
     ar-mode.js          MindAR config, start/stop, tracking events
     fallback-mode.js    orbit camera setup
-  components/           A-Frame components, one per file
-    infinity-track.js   builds the ∞ curve, rails and sleepers; exposes the curve
-    follow-track.js     moves an entity along the curve at constant speed
+  track/
+    infinity-curve.js   the ∞ curve as pure math (arc length, frames, bridge profile)
+    track-geometry.js   embankment, viaduct (deck, arches, piers), sleepers, rails as three.js meshes
+  components/           A-Frame components
+    track.js            infinity-track (builds the mesh, exposes the curve) + follow-track (drives the train, turns the wheels)
     era-train.js        swaps the train model with a fade/scale transition
     era-mood.js         light colour, saturation, fog per era
     drag-orbit.js       touch/mouse drag rotation for 3D mode
@@ -151,12 +153,16 @@ Failure paths tested: denied permission, airplane mode, broken file name.
 - Smoothing: `filterMinCF` and `filterBeta` tuned on real devices; final values recorded in `device-testing.md`.
 
 **The ∞ track (`infinity-track`)**
-- Closed `CatmullRomCurve3` through ~16 points of a lemniscate, scaled to the A6 ticket (≈ 0.9 × 0.45 target units). One loop's points near the crossing get a small `y` lift (bridge).
-- Rails: two thin `TubeGeometry`s offset left/right of the curve (using tangent × up). Sleepers: one `InstancedMesh` placed every n cm along `getPointAt` → one draw call.
-- The component stores the curve and its length on the entity so other components can read it.
+- Plan shape from curvature: straight through the crossing (≈ 80° crossing angle), transition curve (curvature eases in with smootherstep), circular arc around each lobe, mirrored. Size 0.8 × 0.35 target units (centre line), tightest radius 0.17.
+- One half climbs to 0.11 over the crossing: level across it, even gradient with rounded ends, max 19 %. The other half stays on the ground.
+- Built entirely in code, no Blender model: ballast on the ground, grass embankments where the track rises, a stone arch viaduct above 0.028 (deck with parapets, elliptical arches, tapered piers kept clear of the lower track). The arch over the lower track is limited so the tallest train (Krokodil, pantographs up) clears it.
+- Rails: two swept profiles. Sleepers and piers: one `InstancedMesh` each. ≈ 25k triangles, 7 draw calls.
+- Sized for the trains at scale 0.2: gauge 0.0168 matches the models' wheelsets.
+- The component stores the curve on itself (`components['infinity-track'].curve`) so other components can read it.
 
 **The endless loop (`follow-track`)**
-- Each frame: `u = (u + speed · dt / length) mod 1`; position = `getPointAt(u)`; heading = `lookAt(position + getTangentAt(u))`.
+- Each frame: `u = (u + speed · dt / length) mod 1`. The train sits between its two bogie points (u ± bogie distance) and faces along the chord between them, so it stays on the rails in curves and pitches on the ramps.
+- Wheels (`wheel_00…`) turn by distance / wheel radius, each with its own radius.
 - `mod 1` on a closed curve → no jump at the loop start; arc-length sampling → constant speed through the crossing.
 - `dt` is clamped (e.g. ≤ 100 ms) so the train doesn't teleport after a tab switch.
 - Performance target ≥ 30 FPS on two mid-range phones, measured with A-Frame's `stats` component in a debug build (`?debug`).

@@ -1,6 +1,7 @@
 // Boot: feature detection → load libraries → build the scene → wait for the user's tap.
 import { assetUrl } from './asset-urls.js';
 import { registerDragOrbit } from './components/drag-orbit.js';
+import { registerTrack } from './components/track.js';
 import { eras } from './content.js';
 import { detectSupport, readEnvironment } from './detect.js';
 import { loadLibraries } from './load-libs.js';
@@ -88,6 +89,7 @@ async function boot() {
     setProgress('libs', 0);
     await loadLibraries((loaded, total) => setProgress('libs', loaded / total));
     registerDragOrbit(window.AFRAME);
+    registerTrack(window.AFRAME);
     await prepare(support.mode === 'ar' ? 'ar' : 'fallback');
   } catch (error) {
     console.error(error);
