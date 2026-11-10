@@ -4,12 +4,12 @@
 
 const AFRAME_SOURCES = [
   'https://aframe.io/releases/1.6.0/aframe.min.js',
-  '/vendor/aframe-1.6.0.min.js',
+  `${import.meta.env.BASE_URL}vendor/aframe-1.6.0.min.js`,
 ];
 
 const MINDAR_SOURCES = [
   'https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js',
-  '/vendor/mindar-image-aframe-1.2.5.prod.js',
+  `${import.meta.env.BASE_URL}vendor/mindar-image-aframe-1.2.5.prod.js`,
 ];
 
 function appendScript(src) {

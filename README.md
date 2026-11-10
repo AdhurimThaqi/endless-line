@@ -101,6 +101,15 @@ No card at hand? Tap **"No ticket? View in 3D"** on the start screen.
 | `npm run test:e2e` | Browser tests in Chromium, Firefox and WebKit (Playwright) |
 | `npm run check:size` | Check the build against the size budgets (trains ≤ 3 MB, each sound ≤ 300 KB, total ≤ 8 MB) |
 
+## Deployment (GitLab Pages)
+
+Every push to `main` runs the pipeline in [`.gitlab-ci.yml`](.gitlab-ci.yml) (set up 10.11.2026):
+
+1. **test**: unit tests, production build, size budgets.
+2. **pages**: builds the site and publishes it on GitLab Pages (HTTPS, so the camera works on phones).
+
+The live URL is shown in GitLab under **Deploy → Pages**. The build uses relative paths, so it works in the Pages sub-folder.
+
 ## Built with
 
 - [A-Frame](https://aframe.io/) 1.6.0 – 3D scene in the browser

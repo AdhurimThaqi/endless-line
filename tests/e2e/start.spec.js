@@ -31,7 +31,7 @@ test.describe('F1 · first impression & loading', () => {
     await expect(page).toHaveTitle('Endless Line');
     await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', 'Endless Line');
     await expect(page.locator('meta[property="og:description"]')).toHaveAttribute('content', /Swiss rail/);
-    await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/favicon.svg');
+    await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', './favicon.svg');
   });
 
   test('logo and title show within 1 s, before any script finishes', async ({ page }) => {

@@ -1,0 +1,37 @@
+# GitLab CI: test every push, deploy main to GitLab Pages.
+# The site URL is shown under Deploy → Pages once the first "pages" job has run.
+
+image: node:22
+
+stages:
+  - test
+  - deploy
+
+cache:
+  key:
+    files: [package-lock.json]
+  paths: [.npm/]
+
+before_script:
+  - npm ci --cache .npm --prefer-offline
+
+# Unit tests, production build and size budgets.
+test:
+  stage: test
+  script:
+    - npm test
+    - npm run build
+    - npm run check:size
+
+# Publishes the production build. GitLab Pages serves the folder "public",
+# so the Vite output (dist/) is moved there after the build.
+pages:
+  stage: deploy
+  script:
+    - npm run build
+    - rm -rf public
+    - mv dist public
+  artifacts:
+    paths: [public]
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH

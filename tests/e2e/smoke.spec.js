@@ -42,7 +42,7 @@ test('registers A-Frame and MindAR from the CDN', async ({ page }) => {
     version: AFRAME.version,
     system: !!AFRAME.systems['mindar-image-system'],
     target: !!AFRAME.components['mindar-image-target'],
-    vendorScripts: document.querySelectorAll('script[src^="/vendor/"]').length,
+    vendorScripts: document.querySelectorAll('script[src*="vendor/"]').length,
   }));
   expect(result).toEqual({ version: '1.6.0', system: true, target: true, vendorScripts: 0 });
 });
@@ -53,7 +53,7 @@ test('falls back to local copies when the CDN is blocked', async ({ page }) => {
   await loadLibraries(page);
   const result = await page.evaluate(() => ({
     system: !!AFRAME.systems['mindar-image-system'],
-    vendorScripts: document.querySelectorAll('script[src^="/vendor/"]').length,
+    vendorScripts: document.querySelectorAll('script[src*="vendor/"]').length,
   }));
   expect(result).toEqual({ system: true, vendorScripts: 2 });
 });
