@@ -8,7 +8,7 @@ Author: Adhurim Thaqi · Started: 04.11.2026
 
 | # | Topic | Status |
 |---|---|---|
-| 1 | [AR tracking: MindAR vs 8th Wall (and others)](#1-ar-tracking-mindar-vs-8th-wall) | Decided for now – spike planned to confirm |
+| 1 | [AR tracking: MindAR vs 8th Wall (and others)](#1-ar-tracking-mindar-vs-8th-wall) | **Decided: MindAR** – spike tested, 8th Wall dropped (10.11.2026) |
 
 ---
 
@@ -71,7 +71,9 @@ So when someone says "8th Wall is better", the 8th Wall people remember (hosted,
 
 ### 1.5 Decision
 
-**Keep MindAR for now**, because:
+**Final (10.11.2026): MindAR.** The spike test (§1.7) showed no tracking advantage for 8th Wall that would justify its extra download, closed-source SLAM binary and new integration. The 8th Wall spike was removed from the repository; the comparison stays here as the reason for the decision.
+
+Reasons:
 1. The ticket card is a **flat image on a table**, which is exactly MindAR's strength. Users look *down* at the card from 30–60 cm, not around a room.
 2. It is **fully open source (MIT)** and runs from plain static files, with no account, cloud service or binary-only component that could change licence or disappear. The 8th Wall shutdown shows this risk is real.
 3. It is **taught in the course** and **already integrated and tested** (F1 and F2 done, 51 browser tests passing).
@@ -93,19 +95,66 @@ The professor's argument is about real-world tracking quality, so the fair answe
 4. Record the results here (§1.7) with photos or screen recordings.
 5. **Decision rule:** switch to 8th Wall only if it is clearly better on tilt/stability **and** the integration fits into the remaining schedule. Our tracking code is isolated (`src/scene/build-scene.js`, `destroyScene`), so a switch would stay contained.
 
-Also to check before any switch: the **exact terms of the SLAM binary licence** (the README does not state them [3]).
+Also to check before any switch: the **exact terms of the SLAM binary licence** (the README does not state them [3]). → Checked on 04.11, see §1.6.1.
+
+#### 1.6.1 Licence of the 8th Wall engine binary (checked 04.11.2026)
+
+The engine binary (`@8thwall/engine-binary`, contains SLAM and image targets) is under the **XR Engine License Agreement** by Niantic Spatial [8]:
+- **Allowed:** "install, execute, and distribute the Software (solely in the original form distributed by Niantic Spatial)" with your own applications. The FAQ confirms self-hosting and deploying to end users [9].
+- **Not allowed:** reverse engineering, modifying, derivative works, selling a product "whose value derives, entirely or substantially, from the functionality of the Software".
+- **Required:** keep Niantic Spatial's copyright notices, name Niantic Spatial as the creator, refer to the licence and its disclaimer of warranties.
+- **Risk:** the licence is "revocable"; either party may terminate it "with or without cause" on five days' written notice, after which all copies must be deleted.
+
+**Result:** a free, non-commercial student project may use it, with attribution. The licence is less open than MindAR's MIT licence (closed source, revocable), which supports the lock-in argument in §1.5, but it does not block the test or a switch.
+
+#### 1.6.2 How the spike is built
+
+Folder [`spikes/`](../spikes/README.md), dev server only, not in the production build. During the test it held:
+- `/spikes/mindar/` – MindAR 1.2.5 (as in the app) – **kept** for tuning MindAR's filters
+- `/spikes/8thwall/` – 8th Wall, image tracking only – *removed after the decision*
+- `/spikes/8thwall/?mode=slam` – 8th Wall, image tracking + SLAM; the train stays in place when the card is lost – *removed after the decision*
+
+Same card, same ∞ track and steam train, same measurement overlay (viewing angle, steepest tracked angle, angle at loss, time to first detection, losses). 8th Wall used the official A-Frame setup from its example repository (8frame 1.5.0, `xrweb`, image target made with the official CLI) [10].
 
 ### 1.7 Spike results
 
-*To be filled in after the test.*
+#### 1.7.1 Synthetic test (desktop, 04.11.2026)
 
-| Measure | MindAR | 8th Wall | Notes |
-|---|---|---|---|
-| Max tilt before loss | | | |
-| Card half out of view | | | |
-| Jitter at rest | | | |
-| Time to first detection | | | |
-| Download size | | | |
+Same input for both: a rendered video of the card on a grey table, held still for 4 s, then tilting away from the camera at 2.5°/s up to 80°, fed into Chrome as a fake camera. Once around the horizontal axis (X), once around the vertical axis (Y). Image tracking only (SLAM does not run on desktop).
+
+| Measure | MindAR 1.2.5 | 8th Wall (image only) |
+|---|---|---|
+| First detection | 0.1 s | 0.1 s |
+| Tilt X: tracked up to | ≥ 80° (never lost) | 77° (first loss), flickers above |
+| Tilt Y: tracked up to | ≥ 80° (never lost) | 75° (first loss), flickers above |
+| Pose accuracy (estimated vs real angle) | within ≈ 3° (estimate leads by 2–4° on Y) | within ≈ 2° |
+
+**Reading:** on a clean, sharp image, **both libraries track to very steep angles (75–80°), MindAR slightly further.** So pure image tracking is not where 8th Wall is better. If 8th Wall has an advantage in the professor's scenario, it comes from **SLAM**: keeping the train in place when the card leaves the view or the image breaks down (blur, glare, steep angle). That can only be tested on a phone (§1.7.2).
+
+Limits of this test: a rendered video has no motion blur, noise, autofocus or glare, so real angles will be lower for both. It shows that the two libraries are equal on identical input; it is not a real-world number.
+
+#### 1.7.2 Phone test
+
+*To be filled in: printed card, same phone, same light. Procedure as in [`spikes/README.md`](../spikes/README.md).*
+
+| Measure | MindAR | 8th Wall (image) | 8th Wall + SLAM | Notes |
+|---|---|---|---|---|
+| Angle at loss (3 runs) | | | | |
+| Card half out of view | | | | |
+| Card fully out of view | | | | |
+| Jitter at rest (~40°) | | | | |
+| Time to first detection | | | | |
+| Phone(s) | | | | |
+
+#### 1.7.3 Download size (measured 04.11.2026, gzip transfer)
+
+| | MindAR | 8th Wall |
+|---|---|---|
+| A-Frame | 0.38 MB (A-Frame 1.6.0) | 0.37 MB (8frame 1.5.0) |
+| Tracking | 0.30 MB (mindar-image-aframe) | 0.29 MB (xr.js) + 1.65 MB (xr-slam.js) + 0.03 MB (xrextras) |
+| **Total** | **0.68 MB** | **2.34 MB** |
+
+8th Wall's docs say image targets need the SLAM chunk loaded [5], so the 1.65 MB applies even without world tracking. Our total budget is 8 MB, so both fit, but 8th Wall adds ≈ 1.7 MB to the first load.
 
 ### Sources (topic 1)
 
@@ -116,3 +165,6 @@ Also to check before any switch: the **exact terms of the SLAM binary licence** 
 5. 8th Wall docs – Migration: self-hosted. https://www.8thwall.com/docs/migration/self-hosted/
 6. WebXR on iOS (secondary sources): https://vr.org/articles/webxr-interop-2026-cross-browser-standard · https://www.testmuai.com/learning-hub/webxr-compatible-browsers/
 7. GitHub API data, read on 04.11.2026: `hiukim/mind-ar-js` (MIT, last release v1.2.5 on 16.01.2024, last push 11.06.2024, 112 open issues); `8thwall/8thwall` (created 24.02.2026, last push 01.11.2026). https://github.com/hiukim/mind-ar-js
+8. XR Engine License Agreement (Niantic Spatial), `LICENSE` in the engine binary repository. https://github.com/8thwall/engine/blob/main/LICENSE
+9. 8th Wall docs – FAQ, "Distributed Engine Binary License and Permitted Use". https://8thwall.org/docs/migration/faq
+10. 8th Wall – official A-Frame image-target example (setup used for the spike). https://github.com/8thwall/aframe-image-targets-example
