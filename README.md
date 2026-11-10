@@ -4,6 +4,8 @@ A handheld Web AR experience about the history of Swiss rail. Scan the ticket ca
 
 Unofficial student project for I.BA_WEBXR (HSLU, HS 2026), not affiliated with SBB.
 
+**Live:** https://im-tech-unfolded-559919.pages.switch.ch/ (open it on your phone)
+
 **Author:** Adhurim Thaqi · **Last updated:** 10.11.2026
 
 ---
@@ -57,6 +59,8 @@ Legend: ✅ done · 🟡 in progress · ⏳ not started
 | 04.11.2026 | **F3 (part 1):** ∞ track with stone arch viaduct, train follows the loop at constant speed |
 | 04.11.2026 | Tracking test (spike): MindAR and 8th Wall compared on the same video input |
 | 10.11.2026 | **Decision: stay with MindAR.** 8th Wall test pages removed; MindAR test page kept for tuning |
+| 10.11.2026 | New logo (animated on the start screen) and favicon |
+| 10.11.2026 | **Site live on GitLab Pages:** https://im-tech-unfolded-559919.pages.switch.ch/ |
 
 ### What comes next
 
@@ -108,7 +112,7 @@ Every push to `main` runs the pipeline in [`.gitlab-ci.yml`](.gitlab-ci.yml) (se
 1. **test**: unit tests, production build, size budgets.
 2. **pages**: builds the site and publishes it on GitLab Pages (HTTPS, so the camera works on phones).
 
-The live URL is shown in GitLab under **Deploy → Pages**. The build uses relative paths, so it works in the Pages sub-folder.
+**Live URL:** https://im-tech-unfolded-559919.pages.switch.ch/ (first deployed 10.11.2026). It updates a few minutes after each push to `main`; the pipeline status is under **Build → Pipelines** in GitLab.
 
 ## Built with
 
@@ -153,4 +157,4 @@ tests/
 - Ticket card artwork (A6) and its compiled tracking target – the app still uses MindAR's example card.
 - Era facts, info texts, sounds and the source link – placeholders for now.
 - Phone test of the tracking (discussion.md §1.7.2) and MindAR filter values (device-testing.md).
-- Hosting – decided at the 09.12.2026 milestone.
+- Share preview image (`og:image`) – can now use the live URL.
