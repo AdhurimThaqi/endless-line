@@ -1,4 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#0f1420"/>
-  <path d="M32 32C25 21 11 22 11 32s14 11 21 0 21-11 21 0-14 11-21 0Z" fill="none" stroke="#d52b1e" stroke-width="6" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="100 -50 600 600">
+  <!-- Simplified Endless Line logo: the ∞ track, one strand passes over the crossing. -->
+  <defs>
+    <path id="t" d="M 400,250 C 320,130 160,130 160,250 C 160,370 320,370 400,250 C 480,130 640,130 640,250 C 640,370 480,370 400,250" />
+    <path id="b" d="M 480.7,322.6 C 451.1,307.8 422.4,283.6 400,250 C 377.6,216.4 348.9,192.2 319.3,177.4" />
+    <path id="g" d="M 426.2,282.4 C 416.8,272.8 408,262 400,250 C 392,238 383.2,227.2 373.8,217.6" />
+  </defs>
+  <rect x="100" y="-50" width="600" height="600" rx="130" fill="#18151f" />
+  <use href="#t" fill="none" stroke="#e05338" stroke-width="60" />
+  <!-- gap in the lower strand, then the upper strand on top -->
+  <use href="#g" fill="none" stroke="#18151f" stroke-width="130" />
+  <use href="#b" fill="none" stroke="#e05338" stroke-width="60" />
 </svg>

@@ -52,13 +52,8 @@ a {
 }
 
 .logo {
-  width: min(60vw, 220px);
+  width: min(70vw, 280px);
   height: auto;
-  color: var(--main-color);
-}
-
-.logo-train {
-  fill: var(--main-text-color);
 }
 
 .title {

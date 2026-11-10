@@ -44,17 +44,76 @@
   </head>
   <body>
     <main id="start-screen" class="screen overlay" data-mode="ar">
-      <svg class="logo" viewBox="0 0 200 100" aria-hidden="true">
-        <path
-          d="M100 50C80 18 22 18 22 50s58 32 78 0 78-32 78 0-58 32-78 0Z"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="9"
-          stroke-dasharray="10 7"
-          stroke-linejoin="round"
-        />
-        <rect class="logo-train" x="134" y="70" width="34" height="16" rx="5" />
+      <!-- Endless Line logo (source: logo-svg.svg). Sleepers flow and the train runs the loop; paused for reduced motion. -->
+      <svg class="logo" viewBox="130 110 540 280" aria-hidden="true">
+        <defs>
+        <linearGradient id="logo-railGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#e05338" />
+        <stop offset="50%" stop-color="#c83e27" />
+        <stop offset="100%" stop-color="#aa2f1b" />
+        </linearGradient>
+        <linearGradient id="logo-trainGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#e05338" />
+        <stop offset="100%" stop-color="#f0785f" />
+        </linearGradient>
+        <filter id="logo-shadow" x="-20%" y="-20%" width="140%" height="140%">
+        <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000000" flood-opacity="0.6" />
+        </filter>
+        <filter id="logo-bridgeShadow" x="-30%" y="-30%" width="160%" height="160%">
+        <feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#000000" flood-opacity="0.75" />
+        </filter>
+        <path id="logo-track" d="M 400,250 C 320,130 160,130 160,250 C 160,370 320,370 400,250 C 480,130 640,130 640,250 C 640,370 480,370 400,250" />
+        <path id="logo-bridge" d="M 480.7,322.6 C 451.1,307.8 422.4,283.6 400,250 C 377.6,216.4 348.9,192.2 319.3,177.4" />
+        <path id="logo-deck" d="M 426.2,282.4 C 416.8,272.8 408,262 400,250 C 392,238 383.2,227.2 373.8,217.6" />
+        <mask id="logo-underpass" maskUnits="userSpaceOnUse" x="0" y="0" width="800" height="500">
+        <rect width="800" height="500" fill="#fff" />
+        <use href="#logo-deck" fill="none" stroke="#000" stroke-width="44" />
+        </mask>
+        <g id="logo-trainCar">
+        <rect x="-36" y="-11" width="72" height="22" rx="6" fill="#000000" opacity="0.4" transform="translate(0, 4)" />
+        <rect x="-34" y="-11" width="68" height="22" rx="6" fill="url(#logo-trainGrad)" stroke="#ff8c75" stroke-width="1.5" />
+        <path d="M 18,-8 L 26,-8 C 30,-8 31,-4 31,0 C 31,4 30,8 26,8 L 18,8 Z" fill="#18151f" opacity="0.85" />
+        <rect x="-24" y="-6" width="8" height="3.5" rx="1" fill="#18151f" opacity="0.75" />
+        <rect x="-13" y="-6" width="8" height="3.5" rx="1" fill="#18151f" opacity="0.75" />
+        <rect x="-2" y="-6" width="8" height="3.5" rx="1" fill="#18151f" opacity="0.75" />
+        <rect x="-24" y="2.5" width="8" height="3.5" rx="1" fill="#18151f" opacity="0.75" />
+        <rect x="-13" y="2.5" width="8" height="3.5" rx="1" fill="#18151f" opacity="0.75" />
+        <rect x="-2" y="2.5" width="8" height="3.5" rx="1" fill="#18151f" opacity="0.75" />
+        <circle cx="30" cy="-3.5" r="1.5" fill="#ffffff" />
+        <circle cx="30" cy="3.5" r="1.5" fill="#ffffff" />
+        </g>
+        </defs>
+        <g filter="url(#logo-shadow)">
+        <g mask="url(#logo-underpass)">
+        <use href="#logo-track" fill="none" stroke="url(#logo-railGrad)" stroke-width="24" stroke-dasharray="5 13.091">
+        <animate attributeName="stroke-dashoffset" from="0" to="-18.091" dur="1s" repeatCount="indefinite" />
+        </use>
+        <use href="#logo-track" fill="none" stroke="#e05338" stroke-width="2.5" />
+        <use href="#logo-track" fill="none" stroke="#18151f" stroke-width="11" />
+        <use href="#logo-track" fill="none" stroke="url(#logo-railGrad)" stroke-width="1.5" />
+        </g>
+        <use href="#logo-trainCar">
+        <animateMotion dur="8s" begin="-7.08s" repeatCount="indefinite" rotate="auto"><mpath href="#logo-track" /></animateMotion>
+        </use>
+        <g filter="url(#logo-bridgeShadow)">
+        <use href="#logo-deck" fill="none" stroke="#f0785f" stroke-width="31" stroke-opacity="0.6" />
+        <use href="#logo-deck" fill="none" stroke="#211b29" stroke-width="28" />
+        </g>
+        <use href="#logo-bridge" fill="none" stroke="url(#logo-railGrad)" stroke-width="24" stroke-dasharray="5 13.091" stroke-dashoffset="16.866">
+        <animate attributeName="stroke-dashoffset" from="16.866" to="-1.225" dur="1s" repeatCount="indefinite" />
+        </use>
+        <use href="#logo-bridge" fill="none" stroke="#e05338" stroke-width="2.5" />
+        <use href="#logo-bridge" fill="none" stroke="#18151f" stroke-width="11" />
+        <use href="#logo-bridge" fill="none" stroke="url(#logo-railGrad)" stroke-width="1.5" />
+        <use href="#logo-trainCar">
+        <animateMotion dur="8s" begin="-7.08s" repeatCount="indefinite" rotate="auto"><mpath href="#logo-track" /></animateMotion>
+        <animate attributeName="opacity" values="1;0;1" keyTimes="0;0.385;0.615" calcMode="discrete" dur="8s" begin="-7.08s" repeatCount="indefinite" />
+        </use>
+        </g>
       </svg>
+      <script>
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) document.currentScript.previousElementSibling.pauseAnimations();
+      </script>
       <h1 class="title">Endless <span class="title-accent">Line</span></h1>
       <p class="lead">124 years of Swiss rail, on your table.</p>
       <p id="mode-note" class="note">The camera is used to find the ticket.</p>
