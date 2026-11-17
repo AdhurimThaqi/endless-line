@@ -386,6 +386,29 @@ body.is-xr {
   transition: transform 0.15s ease-out;
 }
 
+/* Play countdown: a light ring fills around the button until the next era (--ring 0…1, timeline.js). */
+.play-btn {
+  --ring: 0;
+  position: relative;
+}
+
+.play-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(var(--on-main-color) calc(var(--ring) * 360deg), rgb(0 0 0 / 0.22) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+.play-btn.is-playing::before {
+  opacity: 1;
+}
+
 .play-btn:active {
   transform: scale(0.94);
 }
@@ -418,10 +441,13 @@ body.is-xr {
 }
 
 /* Native range input, restyled: 44 px tall hit area, round thumb.
-   The red fill runs from the first stop to the thumb (--progress is set by timeline.js). */
+   The red fill runs from the first stop to the thumb (--progress is set by timeline.js).
+   While Play runs, a lighter red segment grows from the thumb towards the next stop (--next). */
 .timeline-slider {
   --progress: 0;
+  --next: var(--progress);
   --fill: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--progress));
+  --next-fill: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--next));
   display: block;
   width: 100%;
   height: var(--tap-size);
@@ -435,13 +461,23 @@ body.is-xr {
 .timeline-slider::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 2px;
-  background: linear-gradient(to right, var(--main-color) var(--fill), rgb(255 255 255 / 0.14) var(--fill));
+  background: linear-gradient(
+    to right,
+    var(--main-color) var(--fill),
+    rgb(240 120 95 / 0.6) var(--fill) var(--next-fill),
+    rgb(255 255 255 / 0.14) var(--next-fill)
+  );
 }
 
 .timeline-slider::-moz-range-track {
   height: 4px;
   border-radius: 2px;
-  background: linear-gradient(to right, var(--main-color) var(--fill), rgb(255 255 255 / 0.14) var(--fill));
+  background: linear-gradient(
+    to right,
+    var(--main-color) var(--fill),
+    rgb(240 120 95 / 0.6) var(--fill) var(--next-fill),
+    rgb(255 255 255 / 0.14) var(--next-fill)
+  );
 }
 
 .timeline-slider::-webkit-slider-thumb {
@@ -491,6 +527,12 @@ body.is-xr {
   font-weight: 600;
 }
 
+/* The next stop lights up in the last second before Play moves on. */
+.timeline-labels li.is-next {
+  color: var(--text-color);
+  transition: color 0.3s;
+}
+
 /* Bigger screens (tablet, laptop): more room for the year. */
 @media (min-width: 768px) {
   .timeline {
@@ -515,7 +557,9 @@ body.is-xr {
 
 @media (prefers-reduced-motion: reduce) {
   .play-btn,
-  .timeline-labels li {
+  .play-btn::before,
+  .timeline-labels li,
+  .timeline-labels li.is-next {
     transition: none;
   }
 }

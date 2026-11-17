@@ -64,6 +64,7 @@ function showLoadFailed() {
 
 /** Builds a scene for `mode` and drives the loading bar while the first train downloads. */
 async function prepare(mode) {
+  timeline.stop(); // the new scene is built for the current era; Play must not move on meanwhile
   labels.detach();
   destroyScene(scene);
   scene = null;

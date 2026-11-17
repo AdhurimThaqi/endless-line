@@ -420,6 +420,28 @@ test.describe('F4 · timeline and the coupled train', () => {
     expect(settled(cars, 4)).toBe(true);
   });
 
+  test('rebuilding the view stops Play, so the new scene and the timeline agree', async ({ page }) => {
+    await page.addInitScript(() => {
+      if (!navigator.mediaDevices) return;
+      navigator.mediaDevices.getUserMedia = () =>
+        Promise.reject(new DOMException('Permission denied', 'NotAllowedError'));
+    });
+    await page.goto('/?debug');
+    await skipWithoutCamera(page);
+    await expect(startAr(page)).toBeEnabled(LOAD_TIMEOUT);
+    await startAr(page).click();
+    await page.evaluate(() => document.getElementById('timeline-play').click());
+    await page.getByRole('button', { name: 'View in 3D' }).click();
+    await expect(page.locator('#hint')).toHaveText('Drag to look around', LOAD_TIMEOUT);
+    await expect(page.locator('#timeline-play')).toHaveAttribute('aria-pressed', 'false');
+    await page.waitForTimeout(5500); // longer than one Play step
+    const { index, length } = await page.evaluate(() => ({
+      index: window.__endless.state.index,
+      length: document.querySelector('#train').components['train-consist'].length,
+    }));
+    expect(length).toBe(index + 1);
+  });
+
   test('Play moves on to the next era by itself; the slider stops it', async ({ page }) => {
     await page.goto('/');
     await open3d(page);
@@ -429,6 +451,65 @@ test.describe('F4 · timeline and the coupled train', () => {
     await expect(page.locator('#era-year')).toHaveText('1919', { timeout: 7000 });
     await slider(page).fill('3');
     await expect(play).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  /** The countdown as the page shows it: slider fill, next-era segment, Play ring, highlighted label. */
+  const countdown = (page) =>
+    page.evaluate(() => {
+      const num = (el, name) => Number(el.style.getPropertyValue(name) || 0);
+      const slider = document.getElementById('timeline-slider');
+      return {
+        progress: num(slider, '--progress'),
+        next: num(slider, '--next'),
+        ring: num(document.getElementById('timeline-play'), '--ring'),
+        nextLabel: document.querySelector('#timeline-labels li.is-next')?.textContent ?? null,
+      };
+    });
+
+  test('Play shows a countdown towards the next era', async ({ page }) => {
+    await page.goto('/');
+    await open3d(page);
+    await page.locator('#timeline-play').click();
+    await page.waitForTimeout(1500);
+    const early = await countdown(page);
+    expect(early.next).toBeGreaterThan(early.progress);
+    expect(early.ring).toBeGreaterThan(0.2);
+    expect(early.ring).toBeLessThan(0.5);
+    expect(early.nextLabel).toBeNull();
+    await expect.poll(async () => (await countdown(page)).nextLabel, { timeout: 5000 }).toBe('1919');
+    await expect(page.locator('#era-year')).toHaveText('1919', { timeout: 3000 });
+    await expect.poll(async () => (await countdown(page)).ring).toBeLessThan(0.2);
+  });
+
+  test('pausing clears the countdown', async ({ page }) => {
+    await page.goto('/');
+    await open3d(page);
+    const play = page.locator('#timeline-play');
+    await play.click();
+    await page.waitForTimeout(1000);
+    await play.click();
+    await expect(play).toHaveAttribute('aria-pressed', 'false');
+    const after = await countdown(page);
+    expect(after.ring).toBe(0);
+    expect(after.next).toBe(after.progress);
+    expect(after.nextLabel).toBeNull();
+  });
+
+  test('Play stops at the last era and clears the countdown', async ({ page }) => {
+    await page.goto('/');
+    await open3d(page);
+    const play = page.locator('#timeline-play');
+    await slider(page).fill('3');
+    await play.click();
+    await expect(page.locator('#era-year')).toHaveText('2019', { timeout: 7000 });
+    await expect(play).toHaveAttribute('aria-pressed', 'false');
+    const after = await countdown(page);
+    expect(after.ring).toBe(0);
+    expect(after.next).toBe(after.progress);
+    expect(after.nextLabel).toBeNull();
+    await play.click(); // ride again from the start
+    await expect(page.locator('#era-year')).toHaveText('1902');
+    await expect(play).toHaveAttribute('aria-pressed', 'true');
   });
 });
 

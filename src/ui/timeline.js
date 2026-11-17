@@ -3,6 +3,22 @@
 
 export const PLAY_INTERVAL_MS = 5000;
 export const YEAR_TWEEN_MS = 550; // same as the train swap
+export const NEXT_HIGHLIGHT_MS = 1000; // the next year label lights up in the last second
+// A frame longer than this counts as 1 s: a tab back from the background moves on at most one
+// second, while a slow device (down to 1 fps) still keeps real time.
+const MAX_FRAME_MS = 1000;
+
+/**
+ * One frame of the Play countdown. Adds the frame time (clamped, so a tab coming back from the
+ * background continues where it was instead of skipping eras) and wraps when the interval is up.
+ * @returns {{ elapsed: number, progress: number, advance: boolean }} progress is 0…1 of the interval
+ */
+export function countdownStep(elapsed, dtMs, interval = PLAY_INTERVAL_MS) {
+  let next = elapsed + Math.min(Math.max(dtMs, 0), MAX_FRAME_MS);
+  const advance = next >= interval;
+  if (advance) next -= interval;
+  return { elapsed: next, progress: next / interval, advance };
+}
 
 /** Year shown at progress t (0…1) of the counter animation from one year to another. */
 export function yearAt(from, to, t) {
@@ -43,13 +59,42 @@ export function createTimeline({ eras, state }) {
 
   let shownYear = eras[state.index].year;
   let tween = 0;
-  let timer = 0;
+  let playing = false;
+  let countdown = 0; // rAF id of the Play loop
+  let elapsed = 0;
+  let lastFrame = 0;
+
+  /** Shows how far Play is towards the next era (progress 0…1), or clears it (null). */
+  function showCountdown(progress) {
+    const index = state.index;
+    const at = progress === null ? index / last : (index + progress) / last;
+    slider.style.setProperty('--next', String(at));
+    play.style.setProperty('--ring', String(progress ?? 0));
+    const soon = progress !== null && (1 - progress) * PLAY_INTERVAL_MS <= NEXT_HIGHLIGHT_MS;
+    root.querySelectorAll('.timeline-labels li').forEach((li, i) => li.classList.toggle('is-next', soon && i === index + 1));
+  }
+
+  function tick(now) {
+    countdown = requestAnimationFrame(tick);
+    const step = countdownStep(elapsed, now - lastFrame);
+    lastFrame = now;
+    elapsed = step.elapsed;
+    if (step.advance) {
+      state.setEra(state.index + 1);
+      if (state.isLast) {
+        setPlaying(false);
+        return;
+      }
+    }
+    showCountdown(step.progress);
+  }
 
   function render(index, { animate }) {
     const era = eras[index];
     slider.value = String(index);
     slider.setAttribute('aria-valuetext', eraLabel(era));
     slider.style.setProperty('--progress', String(index / last)); // red fill up to the thumb
+    if (!playing) slider.style.setProperty('--next', String(index / last)); // no countdown segment
     count.textContent = `Era ${index + 1} of ${eras.length}`;
     name.replaceChildren(era.name);
     if (era.nickname) {
@@ -77,17 +122,18 @@ export function createTimeline({ eras, state }) {
     tween = requestAnimationFrame(step);
   }
 
-  function setPlaying(playing) {
-    clearInterval(timer);
-    timer = 0;
-    play.setAttribute('aria-pressed', String(playing));
-    play.setAttribute('aria-label', playing ? 'Pause' : 'Play through the eras');
-    play.classList.toggle('is-playing', playing);
-    if (!playing) return;
-    timer = setInterval(() => {
-      state.setEra(state.index + 1);
-      if (state.isLast) setPlaying(false);
-    }, PLAY_INTERVAL_MS);
+  function setPlaying(on) {
+    cancelAnimationFrame(countdown);
+    countdown = 0;
+    playing = on;
+    elapsed = 0;
+    play.setAttribute('aria-pressed', String(on));
+    play.setAttribute('aria-label', on ? 'Pause' : 'Play through the eras');
+    play.classList.toggle('is-playing', on);
+    showCountdown(on ? 0 : null);
+    if (!on) return;
+    lastFrame = performance.now();
+    countdown = requestAnimationFrame(tick);
   }
 
   slider.addEventListener('input', () => {
@@ -96,7 +142,7 @@ export function createTimeline({ eras, state }) {
   });
 
   play.addEventListener('click', () => {
-    if (timer) {
+    if (playing) {
       setPlaying(false);
       return;
     }

@@ -178,6 +178,7 @@ Failure paths tested: denied permission, airplane mode, broken file name.
 - **Year counter:** the label tweens from the old to the new year over the transition duration.
 - **Colour mood (`era-mood`):** per era `mood.saturation` (sepia 1902 → full colour 2019) applied to track/scene materials, plus light colour and fog tint.
 - **Play button:** auto-advances every ≈ 5 s, stops on any manual slider input.
+- **Play countdown (17.11.2026, approved):** so visitors can see when the next era comes. While Play runs, a lighter red segment grows on the slider from the current stop to the next over the 5 s; a thin ring around the Play button fills in the same rhythm; the next year's label brightens in the last second. Any slider input stops Play and clears the countdown. Reduced motion: ring and segment still show (they carry information), nothing pulses. Approaches considered: countdown number in the panel (rejected: more text to read, less glanceable) vs. the bar itself filling (chosen: the bar is where people already look).
 - Models not loaded yet (deferred) → a short "Loading train…" on the label; the locomotive joins once it has loaded, if it is still wanted.
 
 ### F5 · Sound
