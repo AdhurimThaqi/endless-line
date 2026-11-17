@@ -22,7 +22,7 @@ async function open3d(page) {
 }
 
 async function trainIsLoaded(page) {
-  return page.evaluate(() => !!document.querySelector('#train')?.getObject3D('mesh'));
+  return page.evaluate(() => !!document.querySelector('#train')?.components['train-consist']?.cars[0]?.group);
 }
 
 test.describe('F1 · first impression & loading', () => {
@@ -157,6 +157,20 @@ test.describe('F2 · 3D fallback', () => {
   });
 });
 
+
+// Helpers for the coupled train (train-consist on #train).
+const consistCars = (page) =>
+  page.evaluate(() =>
+    document
+      .querySelector('#train')
+      .components['train-consist'].cars.filter((c) => c.phase !== 'gone')
+      .map((c) => ({ era: c.era, phase: c.phase, size: c.size.value })),
+  );
+const settled = (cars, count) =>
+  cars.length === count && cars.every((c) => c.phase === 'coupled' && c.size > 0.99);
+const modelsLoaded = (page) =>
+  page.evaluate(() => document.querySelector('#train').components['train-consist'].loaded.size);
+
 test.describe('F3 · the endless loop', () => {
   test('the ∞ track is built: rails, sleepers, viaduct with arches and piers', async ({ page }) => {
     await page.goto('/');
@@ -176,29 +190,32 @@ test.describe('F3 · the endless loop', () => {
     await open3d(page);
     const sample = () =>
       page.evaluate(() => {
-        const train = document.querySelector('#train');
+        const consist = document.querySelector('#train').components['train-consist'];
+        const group = consist.cars[0].group;
         let wheel = null;
-        train.object3D.traverse((node) => {
-          if (!wheel && /^wheel/.test(node.name)) wheel = node.rotation.x;
+        group.traverse((node) => {
+          if (wheel === null && /^wheel/.test(node.name)) wheel = node.rotation.x;
         });
-        return { position: train.object3D.position.toArray(), u: train.components['follow-track'].u, wheel };
+        return { position: group.position.toArray(), u: consist.anchorU, wheel };
       });
     const before = await sample();
-    await page.waitForTimeout(600);
+    // Wait for movement rather than a fixed time: slow test browsers render few frames.
+    await expect
+      .poll(async () => {
+        const after = await sample();
+        return Math.hypot(...after.position.map((v, i) => v - before.position[i])) > 0.005;
+      }, LOAD_TIMEOUT)
+      .toBe(true);
     const after = await sample();
     expect(after.u).not.toBe(before.u);
-    expect(Math.hypot(...after.position.map((v, i) => v - before.position[i]))).toBeGreaterThan(0.005);
     expect(after.wheel).not.toBe(before.wheel);
   });
 });
 
-test.describe('F4 · timeline', () => {
+test.describe('F4 · timeline and the coupled train', () => {
   const slider = (page) => page.getByRole('slider', { name: 'Era' });
-  const era = (page) => page.evaluate(() => document.querySelector('#train').components['era-train'].current);
-  const meshes = (page) =>
-    page.evaluate(() => document.querySelector('#train').object3D.children.filter((c) => c.visible).length);
 
-  test('five stops with year labels, starting in 1902', async ({ page }) => {
+  test('five stops with year labels, starting in 1902 with the steam engine alone', async ({ page }) => {
     await page.goto('/');
     await open3d(page);
     await expect(slider(page)).toBeVisible();
@@ -206,6 +223,7 @@ test.describe('F4 · timeline', () => {
     await expect(slider(page)).toHaveAttribute('aria-valuetext', '1902 · A 3/5');
     await expect(page.locator('#timeline-labels li')).toHaveText(['1902', '1919', '1964', '1992', '2019']);
     await expect(page.locator('#era-year')).toHaveText('1902');
+    expect(settled(await consistCars(page), 1)).toBe(true);
   });
 
   test('the other four trains are preloaded in the background', async ({ page }) => {
@@ -214,34 +232,192 @@ test.describe('F4 · timeline', () => {
     await page.goto('/');
     await open3d(page);
     await expect.poll(() => glbs.size, LOAD_TIMEOUT).toBe(5);
+    await expect.poll(() => modelsLoaded(page), LOAD_TIMEOUT).toBe(5);
   });
 
-  test('picking an era swaps the train, year and mood; the train keeps moving', async ({ page }) => {
+  test('slider forward couples locomotives, newest in front; the train keeps moving', async ({ page }) => {
     await page.goto('/');
     await open3d(page);
-    const u = () => page.evaluate(() => document.querySelector('#train').components['follow-track'].u);
+    const u = () => page.evaluate(() => document.querySelector('#train').components['train-consist'].anchorU);
     const before = await u();
     await slider(page).fill('2');
     await expect(page.locator('#era-year')).toHaveText('1964');
     await expect(page.locator('#era-name')).toHaveText('Re 4/4 II');
-    await expect.poll(() => era(page), LOAD_TIMEOUT).toBe(2);
-    await expect
-      .poll(() => page.evaluate(() => document.querySelector('a-scene').components['era-mood'].uniform.value))
-      .toBeCloseTo(0.6, 2);
+    await expect.poll(async () => settled(await consistCars(page), 3), LOAD_TIMEOUT).toBe(true);
+    const arcs = await page.evaluate(() => {
+      const consist = document.querySelector('#train').components['train-consist'];
+      return consist.cars.filter((c) => c.phase !== 'gone').map((c) => [c.era, consist.arcOf(c)]);
+    });
+    const order = [...arcs].sort((a, b) => b[1] - a[1]).map(([era]) => era);
+    expect(order).toEqual([2, 1, 0]); // front to back
     expect(await u()).not.toBe(before);
-    expect(await meshes(page)).toBe(1);
   });
 
-  test('fast dragging ends on the last picked era, with exactly one train', async ({ page }) => {
+  test('colour mood: the scene follows the era, each locomotive keeps its own', async ({ page }) => {
+    await page.goto('/');
+    await open3d(page);
+    await slider(page).fill('4');
+    await expect
+      .poll(() => page.evaluate(() => document.querySelector('a-scene').components['era-mood'].uniform.value))
+      .toBeCloseTo(1, 2);
+    await expect.poll(async () => settled(await consistCars(page), 5), LOAD_TIMEOUT).toBe(true);
+    const saturations = await page.evaluate(() =>
+      document.querySelector('#train').components['train-consist'].cars.map((c) => c.group.userData.saturation.value),
+    );
+    expect(saturations).toEqual([0.15, 0.35, 0.6, 0.85, 1]);
+  });
+
+  test('slider back uncouples the front locomotive', async ({ page }) => {
+    await page.goto('/');
+    await open3d(page);
+    await slider(page).fill('2');
+    await expect.poll(async () => settled(await consistCars(page), 3), LOAD_TIMEOUT).toBe(true);
+    await slider(page).fill('1');
+    await expect.poll(async () => settled(await consistCars(page), 2), LOAD_TIMEOUT).toBe(true);
+  });
+
+  test('reversing a coupling midway continues smoothly', async ({ page }) => {
+    await page.goto('/');
+    await open3d(page);
+    await expect.poll(() => modelsLoaded(page), LOAD_TIMEOUT).toBe(5);
+    await slider(page).fill('1');
+    // Reverse once the new locomotive is clearly growing (not after a fixed time: frame rates vary).
+    await expect
+      .poll(() =>
+        page.evaluate(() => document.querySelector('#train').components['train-consist'].cars[1]?.size.value ?? 0),
+      )
+      .toBeGreaterThan(0.3);
+    await slider(page).fill('0');
+    const sizes = await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const consist = document.querySelector('#train').components['train-consist'];
+          const values = [];
+          const read = () => {
+            const car = consist.cars.find((c) => c.era === 1);
+            values.push({ size: car ? car.size.value : 0, time: consist.time });
+            if (values.length < 20) requestAnimationFrame(read);
+            else resolve(values);
+          };
+          read();
+        }),
+    );
+    expect(sizes[0].size).toBeGreaterThan(0.1); // it had really started growing: no jump back to 0
+    // Smooth = bounded speed, measured on the train's own clock (frame rates vary between browsers).
+    // A spring shrinking over 0.8 s peaks at ≈ 3 size/s; a jump to 0 within one frame would be ≫ 10.
+    for (let i = 1; i < sizes.length; i++) {
+      const dt = sizes[i].time - sizes[i - 1].time;
+      if (dt > 0) expect(Math.abs(sizes[i].size - sizes[i - 1].size) / dt).toBeLessThan(5);
+    }
+    await expect.poll(async () => settled(await consistCars(page), 1), LOAD_TIMEOUT).toBe(true);
+  });
+
+  test('a preloaded locomotive joins without a "Loading train…" status', async ({ page }) => {
+    await page.goto('/');
+    await open3d(page);
+    await expect.poll(() => modelsLoaded(page), LOAD_TIMEOUT).toBe(5);
+    await slider(page).fill('1');
+    expect(await page.locator('#era-status').isVisible()).toBe(false);
+    await expect.poll(async () => settled(await consistCars(page), 2), LOAD_TIMEOUT).toBe(true);
+    expect(await page.locator('#era-status').isVisible()).toBe(false);
+  });
+
+  test('fast dragging settles on the last value', async ({ page }) => {
     await page.goto('/');
     await open3d(page);
     for (const value of ['1', '3', '4', '2', '1', '4']) await slider(page).fill(value);
-    await expect.poll(() => era(page), LOAD_TIMEOUT).toBe(4);
-    await page.waitForTimeout(700); // let the last swap finish
-    expect(await meshes(page)).toBe(1);
-    const scale = await page.evaluate(() => document.querySelector('#train').getObject3D('mesh').scale.x);
-    expect(scale).toBeCloseTo(1, 5);
+    await expect.poll(async () => settled(await consistCars(page), 5), LOAD_TIMEOUT).toBe(true);
     await expect(page.locator('#era-year')).toHaveText('2019');
+  });
+
+  test('coupled cars never overlap', async ({ page }) => {
+    await page.goto('/');
+    await open3d(page);
+    await slider(page).fill('4');
+    await expect.poll(async () => settled(await consistCars(page), 5), LOAD_TIMEOUT).toBe(true);
+    const gaps = await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const consist = document.querySelector('#train').components['train-consist'];
+          const result = [];
+          const read = () => {
+            const cars = [...consist.cars].sort((a, b) => a.era - b.era);
+            for (let i = 1; i < cars.length; i++) {
+              result.push({
+                arc: consist.arcOf(cars[i]) - consist.arcOf(cars[i - 1]),
+                chord: cars[i].group.position.distanceTo(cars[i - 1].group.position),
+              });
+            }
+            if (result.length < 120) requestAnimationFrame(read);
+            else resolve(result);
+          };
+          read();
+        }),
+    );
+    for (const { arc, chord } of gaps) {
+      expect(arc).toBeGreaterThanOrEqual(0.2);
+      expect(chord).toBeGreaterThan(0.18);
+    }
+  });
+
+  test('a car that is no longer wanted never appears', async ({ page }) => {
+    await page.route('**/giruno*.glb', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+      await route.continue();
+    });
+    await page.goto('/');
+    await open3d(page);
+    await slider(page).fill('4');
+    await slider(page).fill('0');
+    await page.waitForTimeout(4500);
+    expect(settled(await consistCars(page), 1)).toBe(true);
+  });
+
+  test('a late model never leaves a hole: cars ahead of it wait', async ({ page }) => {
+    await page.route('**/krokodil*.glb', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      await route.continue();
+    });
+    await page.goto('/');
+    await open3d(page);
+    await slider(page).fill('4');
+    // While the Krokodil (era 1) is still loading, no locomotive ahead of it may show up.
+    const shownAhead = await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const consist = document.querySelector('#train').components['train-consist'];
+          let seen = false;
+          const read = () => {
+            const kroko = consist.cars.find((c) => c.era === 1);
+            if (kroko?.group) return resolve(seen);
+            seen ||= consist.cars.some((c) => c.era > 1 && c.group?.visible && c.size.value > 0.01);
+            requestAnimationFrame(read);
+          };
+          read();
+        }),
+    );
+    expect(shownAhead).toBe(false);
+    await expect(page.locator('#era-status')).toBeVisible(); // still "Loading train…"
+    await expect.poll(async () => settled(await consistCars(page), 5), LOAD_TIMEOUT).toBe(true);
+    await expect(page.locator('#era-status')).toBeHidden();
+  });
+
+  test('a rebuilt scene keeps the train length, without animating it in', async ({ page }) => {
+    await page.addInitScript(() => {
+      if (!navigator.mediaDevices) return;
+      navigator.mediaDevices.getUserMedia = () =>
+        Promise.reject(new DOMException('Permission denied', 'NotAllowedError'));
+    });
+    await page.goto('/?debug');
+    await skipWithoutCamera(page);
+    await expect(startAr(page)).toBeEnabled(LOAD_TIMEOUT);
+    await page.evaluate(() => window.__endless.state.setEra(3));
+    await startAr(page).click();
+    await page.getByRole('button', { name: 'View in 3D' }).click();
+    await expect(page.locator('#hint')).toHaveText('Drag to look around', LOAD_TIMEOUT);
+    const cars = await consistCars(page);
+    expect(cars.map((c) => c.era)).toEqual([0, 1, 2, 3]);
+    expect(settled(cars, 4)).toBe(true);
   });
 
   test('Play moves on to the next era by itself; the slider stops it', async ({ page }) => {
@@ -254,4 +430,101 @@ test.describe('F4 · timeline', () => {
     await slider(page).fill('3');
     await expect(play).toHaveAttribute('aria-pressed', 'false');
   });
+});
+
+test.describe('F4 · year labels above the locomotives', () => {
+  const slider = (page) => page.getByRole('slider', { name: 'Era' });
+
+  /** For each visible label: its centre-x and bottom, and its car's projected roof point. */
+  const labelGeometry = (page) =>
+    page.evaluate(() => {
+      const scene = document.querySelector('a-scene');
+      const consist = document.querySelector('#train').components['train-consist'];
+      const rect = scene.canvas.getBoundingClientRect();
+      const THREE = window.AFRAME.THREE;
+      return [...document.querySelectorAll('.train-label:not([hidden])')].map((label) => {
+        const era = Number(label.dataset.era);
+        const car = consist.cars.find((c) => c.era === era);
+        const point = car.group.localToWorld(new THREE.Vector3(0, car.roof, 0)).project(scene.camera);
+        const box = label.getBoundingClientRect();
+        return {
+          text: label.textContent,
+          front: label.classList.contains('is-front'),
+          labelX: box.left + box.width / 2,
+          carX: rect.left + ((point.x + 1) / 2) * rect.width,
+        };
+      });
+    });
+
+  test('a year floats above every locomotive, the front one highlighted', async ({ page }) => {
+    await page.goto('/');
+    await open3d(page);
+    await slider(page).fill('2');
+    await expect.poll(async () => settled(await consistCars(page), 3), LOAD_TIMEOUT).toBe(true);
+    const labels = await labelGeometry(page);
+    expect(labels.map((l) => l.text).sort()).toEqual(['1902', '1919', '1964']);
+    expect(labels.filter((l) => l.front).map((l) => l.text)).toEqual(['1964']);
+    for (const l of labels) expect(Math.abs(l.labelX - l.carX)).toBeLessThan(60);
+    const sizes = await page.evaluate(() =>
+      [...document.querySelectorAll('.train-label:not([hidden])')].map((l) => ({
+        front: l.classList.contains('is-front'),
+        px: parseFloat(getComputedStyle(l).fontSize),
+      })),
+    );
+    const front = sizes.find((s) => s.front).px;
+    for (const s of sizes.filter((s) => !s.front)) expect(front).toBeGreaterThan(s.px); // slightly larger
+    await expect(page.locator('#train-labels')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  test('labels follow the canvas when the screen size changes', async ({ page }) => {
+    await page.goto('/');
+    await open3d(page);
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect
+      .poll(async () => {
+        const labels = await labelGeometry(page);
+        return labels.length === 1 && Math.abs(labels[0].labelX - labels[0].carX) < 60;
+      }, LOAD_TIMEOUT)
+      .toBe(true);
+  });
+
+  test('a leaving locomotive takes its label with it', async ({ page }) => {
+    await page.goto('/');
+    await open3d(page);
+    await slider(page).fill('1');
+    await expect.poll(async () => settled(await consistCars(page), 2), LOAD_TIMEOUT).toBe(true);
+    await slider(page).fill('0');
+    await expect(page.locator('.train-label:not([hidden])')).toHaveText(['1902'], LOAD_TIMEOUT);
+  });
+});
+
+test.describe('F4 · steam smoke', () => {
+  const slider = (page) => page.getByRole('slider', { name: 'Era' });
+
+  const smokeSample = (page) =>
+    page.evaluate(() => {
+      const consist = document.querySelector('#train').components['train-consist'];
+      const { smoke } = consist;
+      const live = smoke.puffs.filter((p) => p.alive);
+      const youngest = live.reduce((a, b) => (!a || b.age < a.age ? b : a), null);
+      const chimney = consist.chimneyPoint();
+      return {
+        visible: smoke.object3D.children.filter((s) => s.visible && s.material.opacity > 0).length,
+        distance: youngest ? youngest.origin.distanceTo(chimney) : Infinity,
+        youngestAge: youngest?.age ?? Infinity,
+        speed: consist.data.speed,
+      };
+    });
+
+  for (const era of ['0', '4']) {
+    test(`the 1902 engine smokes from its chimney (slider at ${era})`, async ({ page }) => {
+      await page.goto('/');
+      await open3d(page);
+      await slider(page).fill(era);
+      await expect.poll(async () => (await smokeSample(page)).visible, LOAD_TIMEOUT).toBeGreaterThanOrEqual(3);
+      const s = await smokeSample(page);
+      // Born at the chimney; the engine has moved on by at most speed × age since.
+      expect(s.distance).toBeLessThan(0.02 + s.speed * s.youngestAge);
+    });
+  }
 });

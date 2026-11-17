@@ -2,14 +2,15 @@
 import { assetUrl } from './asset-urls.js';
 import { registerDragOrbit } from './components/drag-orbit.js';
 import { registerEraMood } from './components/era-mood.js';
-import { registerEraTrain } from './components/era-train.js';
 import { registerTrack } from './components/track.js';
+import { registerTrainConsist } from './components/train-consist.js';
 import { eras } from './content.js';
 import { detectSupport, readEnvironment } from './detect.js';
 import { loadLibraries } from './load-libs.js';
 import { buildScene, destroyScene } from './scene/build-scene.js';
 import { createEraState } from './state.js';
 import { createTimeline } from './ui/timeline.js';
+import { createTrainLabels } from './ui/train-labels.js';
 import {
   MESSAGES,
   setProgress,
@@ -24,20 +25,22 @@ import {
 // Placeholder target (MindAR's example card) until the ticket card's ticket.mind exists.
 const TARGET = 'targets/placeholder.mind';
 const MODELS = eras.map((era) => assetUrl(era.model));
+const MOODS = eras.map((era) => era.mood.saturation);
 const container = document.getElementById('xr');
 let scene = null;
 
 const state = createEraState(eras.length);
 const timeline = createTimeline({ eras, state });
+const labels = createTrainLabels({ root: document.getElementById('train-labels'), eras });
 
-const trainOf = (s) => s?.querySelector('#train')?.components['era-train'];
+const trainOf = (s) => s?.querySelector('#train')?.components['train-consist'];
 
-// One era change → train swap + colour mood. (F5 adds the sound here.)
+// One era change → train length + colour mood. (F5 adds the sound here.)
 state.onChange(({ index }) => {
   if (!scene) return;
   const { saturation, light } = eras[index].mood;
   scene.setAttribute('era-mood', { saturation, light });
-  trainOf(scene)?.show(index).catch(() => {}); // failures arrive as 'era-error'
+  trainOf(scene)?.setLength(index + 1); // era n = eras 0 … n coupled
 });
 
 /** Hooks the timeline's status line to the train of a freshly built scene. */
@@ -61,6 +64,7 @@ function showLoadFailed() {
 
 /** Builds a scene for `mode` and drives the loading bar while the first train downloads. */
 async function prepare(mode) {
+  labels.detach();
   destroyScene(scene);
   scene = null;
   setReady(false);
@@ -69,12 +73,14 @@ async function prepare(mode) {
     container,
     mode,
     models: MODELS,
-    era: state.index, // only this era loads before Start; the others are preloaded later
+    moods: MOODS,
+    era: state.index, // eras 0 … current load before Start; the others are preloaded later
     mood: eras[state.index].mood,
     targetUrl: mode === 'ar' ? assetUrl(TARGET) : undefined,
     onProgress: (fraction) => setProgress('train', fraction),
   });
   watchTrain(scene);
+  labels.attach(scene);
   setReady(true);
 }
 
@@ -83,7 +89,12 @@ function startAr() {
   timeline.show();
   showHint('Starting camera…');
   // Don't compete with the camera start-up: preload once the ticket has been found.
-  scene.querySelector('[mindar-image-target]')?.addEventListener('targetFound', preloadOtherTrains, { once: true });
+  const target = scene.querySelector('[mindar-image-target]');
+  target?.addEventListener('targetFound', preloadOtherTrains, { once: true });
+  // Year labels only while the ticket is tracked (otherwise they'd float over the camera image).
+  labels.setTracking(false);
+  target?.addEventListener('targetFound', () => labels.setTracking(true));
+  target?.addEventListener('targetLost', () => labels.setTracking(false));
   scene.addEventListener('arError', () => {
     showMessage({
       ...MESSAGES.cameraBlocked,
@@ -109,6 +120,7 @@ async function openFallback() {
   }
   showXr();
   timeline.show();
+  labels.setTracking(true);
   showHint('Drag to look around');
   preloadOtherTrains();
 }
@@ -129,7 +141,7 @@ async function boot() {
     await loadLibraries((loaded, total) => setProgress('libs', loaded / total));
     registerDragOrbit(window.AFRAME);
     registerTrack(window.AFRAME);
-    registerEraTrain(window.AFRAME);
+    registerTrainConsist(window.AFRAME);
     registerEraMood(window.AFRAME);
     await prepare(support.mode === 'ar' ? 'ar' : 'fallback');
   } catch (error) {

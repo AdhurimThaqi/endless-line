@@ -264,6 +264,37 @@ body.is-xr {
   text-shadow: 0 1px 2px rgb(0 0 0 / 0.8);
 }
 
+/* Year labels above the locomotives, positioned by train-labels.js. */
+.train-labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.train-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 1px 8px 2px;
+  border-radius: 999px;
+  background: rgb(15 20 32 / 0.72);
+  color: var(--text-muted);
+  font-family: var(--font-heading);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.3;
+  font-variant-numeric: lining-nums tabular-nums;
+  white-space: nowrap;
+  will-change: transform, opacity;
+  transition: color 0.3s, background-color 0.3s;
+}
+
+.train-label.is-front {
+  color: var(--text-color);
+  font-size: 1rem; /* slightly larger; size via font-size because JS owns the transform */
+  background: rgb(213 43 30 / 0.92);
+}
+
 /* F4 timeline: a panel at the bottom, above the legal link. Only the panel takes touches;
    the rest of the HUD lets them through to the scene. */
 .timeline {

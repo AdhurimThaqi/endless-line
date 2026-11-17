@@ -57,11 +57,13 @@ src/
     fallback-mode.js    orbit camera setup
   track/
     infinity-curve.js   the ∞ curve as pure math (arc length, frames, bridge profile)
+    placement.js        where a vehicle sits on the curve (bogies → position + orientation)
+  train/                pure maths of the coupled train: layout, springs, chimney, puffs, smoke
     track-geometry.js   embankment, viaduct (deck, arches, piers), sleepers, rails as three.js meshes
   components/           A-Frame components
-    track.js            infinity-track (builds the mesh, exposes the curve) + follow-track (drives the train, turns the wheels)
-    era-train.js        swaps the train model with a fade/scale transition
-    era-mood.js         light colour, saturation, fog per era
+    track.js            infinity-track (builds the mesh, exposes the curve)
+    train-consist.js    the coupled train: loads, couples/uncouples, drives the cars, steam smoke
+    era-mood.js         light colour and saturation per era
     drag-orbit.js       touch/mouse drag rotation for 3D mode
   audio/
     sound.js            Howler wrapper: era loops, crossfade, whistle, mute
@@ -69,6 +71,7 @@ src/
     loader.js           progress bar, hide on ready
     screens.js          start / scanning / error screens
     timeline.js         era slider, year counter, Play button
+    train-labels.js     year labels above the locomotives
     card.js             info card overlay
     hints.js            "Point your camera at the ticket", "Ticket lost…"
   styles/
@@ -160,8 +163,8 @@ Failure paths tested: denied permission, airplane mode, broken file name.
 - Sized for the trains at scale 0.2: gauge 0.0168 matches the models' wheelsets.
 - The component stores the curve on itself (`components['infinity-track'].curve`) so other components can read it.
 
-**The endless loop (`follow-track`)**
-- Each frame: `u = (u + speed · dt / length) mod 1`. The train sits between its two bogie points (u ± bogie distance) and faces along the chord between them, so it stays on the rails in curves and pitches on the ramps.
+**The endless loop (now in `train-consist`, see F4)**
+- Each frame the train advances by `speed · dt` along the track (`u` taken mod 1). Each vehicle sits between its two bogie points (u ± bogie distance) and faces along the chord between them (`src/track/placement.js`), so it stays on the rails in curves and pitches on the ramps.
 - Wheels (`wheel_00…`) turn by distance / wheel radius, each with its own radius.
 - `mod 1` on a closed curve → no jump at the loop start; arc-length sampling → constant speed through the crossing.
 - `dt` is clamped (e.g. ≤ 100 ms) so the train doesn't teleport after a tab switch.
@@ -170,13 +173,12 @@ Failure paths tested: denied permission, airplane mode, broken file name.
 ### F4 · Timeline: travel through five eras
 
 - `timeline.js`: a native `<input type="range">` (accessible, one-thumb friendly) with 5 snap stops and era year labels; handle ≥ 44 px via CSS.
-- On change, `state.setEra(index)` emits `era-change`; `era-train`, `era-mood`, `sound.js` and the year label listen to it.
-- **Train swap (`era-train`):** one train entity on the track; its model child is swapped. Old model scales/fades out, new one in, total ≤ 600 ms. `follow-track` keeps running on the parent, so the train keeps moving.
-- **Fast dragging:** each change gets a token; a transition only commits if its token is still the latest, and any running transition is finished immediately before a new one starts → never two trains or none.
+- On change, `state.setEra(index)` notifies its listeners; `train-consist`, `era-mood`, `sound.js` and the year label react to it.
+- **Coupled train (`train-consist`, since 17.11.2026):** the slider sets how many locomotives run coupled — era *n* = eras 1 … *n*, newest in front, each in its own era colour, a year label above each, steam smoke from the 1902 engine. Coupling and uncoupling are spring-animated, so fast dragging and reversals stay smooth. Full design: [design-coupled-train.md](design-coupled-train.md). (Replaces the earlier single-train swap.)
 - **Year counter:** the label tweens from the old to the new year over the transition duration.
 - **Colour mood (`era-mood`):** per era `mood.saturation` (sepia 1902 → full colour 2019) applied to track/scene materials, plus light colour and fog tint.
 - **Play button:** auto-advances every ≈ 5 s, stops on any manual slider input.
-- Models not loaded yet (deferred) → a short "Loading train…" on the label; the current train stays until the new one is ready.
+- Models not loaded yet (deferred) → a short "Loading train…" on the label; the locomotive joins once it has loaded, if it is still wanted.
 
 ### F5 · Sound
 

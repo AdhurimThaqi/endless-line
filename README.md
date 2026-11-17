@@ -14,7 +14,7 @@ Unofficial student project for I.BA_WEBXR (HSLU, HS 2026), not affiliated with S
 
 | | |
 |---|---|
-| **Working now** | Loading screen, start screen, error screens, 3D fallback view, ∞ track with arch viaduct, train looping on it, timeline through all 5 eras (train, year and colour mood change) |
+| **Working now** | Loading screen, start screen, error screens, 3D fallback view, ∞ track with arch viaduct, train looping on it, timeline through all 5 eras: locomotives couple into one train (newest in front, each in its era's colour), year labels, steam smoke |
 | **In progress** | F3: ticket card artwork, tracking hints ("Ticket lost"), MindAR filter tuning on real phones |
 | **Next up** | F5 sound and F6 info cards (due 02.12.2026) |
 | **Tracking library** | MindAR – final decision on 10.11.2026 (8th Wall was tested and dropped) |
@@ -28,7 +28,7 @@ The features F1–F6 come from the [project proposal](Documentation/WebXR_Projec
 | **F1** Loading screen | Logo, title and a "Loading trains… %" bar | 04.11.2026 | ✅ Done 04.11.2026 |
 | **F2** Start, errors, fallback | "Start AR" button, camera/offline error messages, "View in 3D" without a ticket | 04.11.2026 | ✅ Done 04.11.2026 |
 | **F3** Tracking & endless loop | Ticket is recognised, ∞ track appears, train loops endlessly | 18.11.2026 | 🟡 Track + loop done 04.11.2026; real ticket, hints and tuning still open |
-| **F4** Timeline | Slider through 5 eras: train, colour mood and year change | 25.11.2026 | ✅ Done 17.11.2026 (phone test still open) |
+| **F4** Timeline | Slider through 5 eras: locomotives couple into one train, colour mood and year change | 25.11.2026 | ✅ Done 17.11.2026 (coupled train added the same day) |
 | **F5** Sound | Era sounds with crossfade, mute button | 02.12.2026 | ⏳ Not started |
 | **F6** Train info & polish | Tap the train for an info card, "Ride again", QR code on the ticket | 02.12.2026 | ⏳ Not started |
 
@@ -61,7 +61,9 @@ Legend: ✅ done · 🟡 in progress · ⏳ not started
 | 10.11.2026 | **Decision: stay with MindAR.** 8th Wall test pages removed; MindAR test page kept for tuning |
 | 10.11.2026 | New logo (animated on the start screen) and favicon |
 | 10.11.2026 | **Site live on GitLab Pages:** https://im-tech-unfolded-559919.pages.switch.ch/ |
-| 17.11.2026 | **F4 timeline:** slider with 5 eras, train swap with a short shrink/grow transition, year counter, sepia → colour mood, Play button; the other 4 trains preload in the background |
+| 17.11.2026 | **F4 timeline:** slider with 5 eras, year counter, sepia → colour mood, Play button; the other 4 trains preload in the background |
+| 17.11.2026 | Fonts: Source Serif 4 + Source Sans 3 (self-hosted) |
+| 17.11.2026 | **Coupled train** ([design](Documentation/design-coupled-train.md)): each era's locomotive couples in front instead of replacing the last, each keeps its own era colour, year labels above, steam smoke from the 1902 engine |
 
 ### What comes next
 
@@ -131,13 +133,13 @@ There is no `<a-scene>` or `src="…glb"` written in `index.html`. The scene is 
 2. `src/content.js` says which era uses which model, e.g. `model: 'trains/steam.glb'`.
 3. `src/asset-urls.js` turns that short path into the real URL. Vite adds a hash to file names in the build (`steam-BxgYz2f7.glb`), so a path typed by hand would break after deploying.
 4. `src/main.js` passes the URLs of all five trains to the scene builder.
-5. `src/scene/build-scene.js` creates the `<a-asset-item>` (for the loading bar) and the `#train` entity with the `era-train` component, which loads and swaps the models.
+5. `src/scene/build-scene.js` creates the `<a-asset-item>` (for the loading bar) and the `#train` entity with the `train-consist` component, which loads the models and couples them into one train.
 
 Open the browser's developer tools to see the finished `<a-scene>` in the DOM.
 
 **Why built in JavaScript?** The hashed URLs work after the build, all era data stays in one file (`content.js`), and AR mode and the 3D fallback share the same code instead of two copies of the scene.
 
-**Loading order (option 2: background preload).** Only the first era's train loads before "Start AR" is enabled, so the app starts fast. Once the first train is on screen (AR: when the ticket is first found; 3D: when the view opens), the other four are downloaded quietly one after another. By the time someone drags the slider, they are usually ready and the swap is instant. If one isn't ready yet, the current train stays and the timeline shows "Loading train…". Each model is downloaded once (about 630 KB for all five).
+**Loading order (option 2: background preload).** Only the first era's train loads before "Start AR" is enabled, so the app starts fast. Once the first train is on screen (AR: when the ticket is first found; 3D: when the view opens), the other four are downloaded quietly one after another. By the time someone drags the slider, they are usually ready and the next locomotive couples on at once. If one isn't ready yet, the timeline shows "Loading train…" and it joins as soon as it has loaded. Each model is downloaded once (about 630 KB for all five).
 
 ## Project structure
 
@@ -148,10 +150,11 @@ scripts/         Size budget check
 spikes/          MindAR tracking test page (dev server only, not in the build)
 src/
   assets/        Train models (.glb), fonts and the tracking target
-  components/    A-Frame components (track, era train swap, era colour mood, drag-to-orbit)
+  components/    A-Frame components (track, coupled train, era colour mood, drag-to-orbit)
   scene/         Builds the AR scene and the 3D fallback scene
-  track/         Maths and geometry of the ∞ track
-  ui/            Screens, loading bar and timeline
+  track/         Maths and geometry of the ∞ track, placing a vehicle on it
+  train/         Maths of the coupled train: layout, springs, chimney, smoke
+  ui/            Screens, loading bar, timeline and year labels
   content.js     Era data (years, names, facts, colour mood)
   state.js       Current era, shared by the timeline, train and mood
   main.js        Entry point
@@ -166,6 +169,7 @@ tests/
 |---|---|
 | [Project proposal (PDF)](Documentation/WebXR_Project-Proposal_Endless-Line_Adhurim-Thaqi.pdf) | Concept, features F1–F6, schedule |
 | [Technical design](Documentation/design-spec.md) | How each feature is built (since 03.11.2026) |
+| [Coupled train](Documentation/design-coupled-train.md) | Design of the coupled train, labels and steam smoke (17.11.2026) |
 | [Technology discussion](Documentation/discussion.md) | Why MindAR and not 8th Wall, with sources and test results (since 04.11.2026) |
 | [Device test log](Documentation/device-testing.md) | Manual checks on iPhone and Android |
 | [Spikes](spikes/README.md) | How to run the MindAR tracking test on a phone |

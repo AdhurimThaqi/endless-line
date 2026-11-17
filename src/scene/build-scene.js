@@ -3,8 +3,6 @@
 //   ar       – MindAR image tracking, camera starts later via startAr()
 //   fallback – fixed camera, dark background, drag to orbit (no camera permission)
 
-const TRAIN_SCALE = 0.2; // train models are 1.0 long; the ticket is 1.0 wide. The track is sized for this.
-
 function el(tag, attrs = {}, children = []) {
   const node = document.createElement(tag);
   for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
@@ -16,13 +14,8 @@ function el(tag, attrs = {}, children = []) {
 function buildContent({ showTicket }) {
   const children = [
     el('a-entity', { id: 'track', 'infinity-track': '' }),
-    // era-train is set once the scene is attached (see buildScene).
-    el('a-entity', {
-      id: 'train',
-      class: 'train',
-      scale: `${TRAIN_SCALE} ${TRAIN_SCALE} ${TRAIN_SCALE}`,
-      'follow-track': 'track: #track',
-    }),
+    // The coupled train; train-consist is set once the scene is attached (see buildScene).
+    el('a-entity', { id: 'train', class: 'train' }),
   ];
   if (showTicket) {
     // Stand-in for the printed ticket, only where there is no real one.
@@ -35,15 +28,16 @@ function buildContent({ showTicket }) {
 }
 
 /**
- * Creates the scene inside `container` and resolves once it (and the current era's train) has loaded.
- * @param {{ container: HTMLElement, mode: 'ar' | 'fallback', models: string[], era?: number,
- *           mood: { saturation: number, light: string }, targetUrl?: string,
+ * Creates the scene inside `container` and resolves once it and the coupled train have loaded.
+ * @param {{ container: HTMLElement, mode: 'ar' | 'fallback', models: string[], moods: number[],
+ *           era?: number, mood: { saturation: number, light: string }, targetUrl?: string,
  *           onProgress?: (fraction: number | null) => void }} options
+ *   era: current era; the train starts with eras 0 … era coupled.
  * @returns {Promise<HTMLElement>} the <a-scene>
  */
-export function buildScene({ container, mode, models, era = 0, mood, targetUrl, onProgress = () => {} }) {
-  const trainUrl = models[era];
-  // Only for the loading bar's progress events. era-train reads the same file from three.js's
+export function buildScene({ container, mode, models, moods, era = 0, mood, targetUrl, onProgress = () => {} }) {
+  const trainUrl = models[0]; // the 1902 engine is always on the train
+  // Only for the loading bar's progress events. train-consist reads the same file from three.js's
   // cache (A-Frame turns it on), so it is downloaded once.
   const trainAsset = el('a-asset-item', { id: 'train-model', src: trainUrl });
   // Long timeout: the loading screen should wait for the real model, not give up after 3 s.
@@ -116,7 +110,7 @@ export function buildScene({ container, mode, models, era = 0, mood, targetUrl, 
   });
 
   container.append(scene);
-  train.setAttribute('era-train', { models, era });
+  train.setAttribute('train-consist', { models, moods, length: era + 1 });
   return Promise.all([sceneLoaded, trainLoaded]).then(() => scene);
 }
 
