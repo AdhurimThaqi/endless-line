@@ -191,3 +191,67 @@ test.describe('F3 · the endless loop', () => {
     expect(after.wheel).not.toBe(before.wheel);
   });
 });
+
+test.describe('F4 · timeline', () => {
+  const slider = (page) => page.getByRole('slider', { name: 'Era' });
+  const era = (page) => page.evaluate(() => document.querySelector('#train').components['era-train'].current);
+  const meshes = (page) =>
+    page.evaluate(() => document.querySelector('#train').object3D.children.filter((c) => c.visible).length);
+
+  test('five stops with year labels, starting in 1902', async ({ page }) => {
+    await page.goto('/');
+    await open3d(page);
+    await expect(slider(page)).toBeVisible();
+    await expect(slider(page)).toHaveAttribute('max', '4');
+    await expect(slider(page)).toHaveAttribute('aria-valuetext', '1902 · A 3/5');
+    await expect(page.locator('#timeline-labels li')).toHaveText(['1902', '1919', '1964', '1992', '2019']);
+    await expect(page.locator('#era-year')).toHaveText('1902');
+  });
+
+  test('the other four trains are preloaded in the background', async ({ page }) => {
+    const glbs = new Set();
+    page.on('requestfinished', (request) => /\.glb$/.test(request.url()) && glbs.add(request.url()));
+    await page.goto('/');
+    await open3d(page);
+    await expect.poll(() => glbs.size, LOAD_TIMEOUT).toBe(5);
+  });
+
+  test('picking an era swaps the train, year and mood; the train keeps moving', async ({ page }) => {
+    await page.goto('/');
+    await open3d(page);
+    const u = () => page.evaluate(() => document.querySelector('#train').components['follow-track'].u);
+    const before = await u();
+    await slider(page).fill('2');
+    await expect(page.locator('#era-year')).toHaveText('1964');
+    await expect(page.locator('#era-name')).toHaveText('Re 4/4 II');
+    await expect.poll(() => era(page), LOAD_TIMEOUT).toBe(2);
+    await expect
+      .poll(() => page.evaluate(() => document.querySelector('a-scene').components['era-mood'].uniform.value))
+      .toBeCloseTo(0.6, 2);
+    expect(await u()).not.toBe(before);
+    expect(await meshes(page)).toBe(1);
+  });
+
+  test('fast dragging ends on the last picked era, with exactly one train', async ({ page }) => {
+    await page.goto('/');
+    await open3d(page);
+    for (const value of ['1', '3', '4', '2', '1', '4']) await slider(page).fill(value);
+    await expect.poll(() => era(page), LOAD_TIMEOUT).toBe(4);
+    await page.waitForTimeout(700); // let the last swap finish
+    expect(await meshes(page)).toBe(1);
+    const scale = await page.evaluate(() => document.querySelector('#train').getObject3D('mesh').scale.x);
+    expect(scale).toBeCloseTo(1, 5);
+    await expect(page.locator('#era-year')).toHaveText('2019');
+  });
+
+  test('Play moves on to the next era by itself; the slider stops it', async ({ page }) => {
+    await page.goto('/');
+    await open3d(page);
+    const play = page.locator('#timeline-play');
+    await play.click();
+    await expect(play).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#era-year')).toHaveText('1919', { timeout: 7000 });
+    await slider(page).fill('3');
+    await expect(play).toHaveAttribute('aria-pressed', 'false');
+  });
+});

@@ -1,0 +1,70 @@
+// era-mood (on <a-scene>): the colour mood of the current era (F4).
+//   saturation – sepia (low) → full colour (1), applied to every material in the scene
+//   light      – colour of the main light (warm for old eras, neutral today)
+// Changes ease over `duration` ms, in step with the train swap.
+
+import { patchMaterial } from '../scene/mood-shader.js';
+
+export function registerEraMood(AFRAME) {
+  if (AFRAME.components['era-mood']) return;
+  const { THREE } = AFRAME;
+
+  AFRAME.registerComponent('era-mood', {
+    schema: {
+      saturation: { default: 1 },
+      light: { type: 'color', default: '#ffffff' },
+      lights: { default: '[data-mood-light]' },
+      duration: { default: 550 },
+    },
+
+    init() {
+      this.uniform = { value: this.data.saturation };
+      this.lightColor = new THREE.Color(this.data.light);
+      this.from = null;
+      this.patchAll = this.patchAll.bind(this);
+      // New trains bring new materials; patch them as they appear.
+      this.el.addEventListener('model-loaded', this.patchAll);
+      if (this.el.hasLoaded) this.patchAll();
+      else this.el.addEventListener('loaded', this.patchAll, { once: true });
+    },
+
+    remove() {
+      this.el.removeEventListener('model-loaded', this.patchAll);
+    },
+
+    update(old) {
+      if (old.saturation === undefined) {
+        this.applyLights(this.lightColor);
+        return; // first update: the values from init are already in place
+      }
+      this.from = { saturation: this.uniform.value, light: this.lightColor.clone(), elapsed: 0 };
+    },
+
+    patchAll() {
+      this.el.object3D.traverse((node) => {
+        if (!node.material) return;
+        for (const material of [].concat(node.material)) patchMaterial(material, this.uniform);
+      });
+      if (!this.from) this.applyLights(this.lightColor); // lights may not have existed at init
+    },
+
+    applyLights(color) {
+      for (const entity of this.el.querySelectorAll(this.data.lights)) {
+        const light = entity.getObject3D('light');
+        if (light) light.color.copy(color);
+      }
+    },
+
+    tick(time, delta) {
+      if (!this.from) return;
+      const { saturation, light, duration } = this.data;
+      this.from.elapsed += delta;
+      const t = Math.min(1, this.from.elapsed / duration);
+      const eased = t * t * (3 - 2 * t);
+      this.uniform.value = this.from.saturation + (saturation - this.from.saturation) * eased;
+      this.lightColor.copy(this.from.light).lerp(new THREE.Color(light), eased);
+      this.applyLights(this.lightColor);
+      if (t === 1) this.from = null;
+    },
+  });
+}

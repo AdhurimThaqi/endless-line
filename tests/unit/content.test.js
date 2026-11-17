@@ -34,6 +34,10 @@ describe('content', () => {
     expect(saturations.at(-1)).toBe(1);
   });
 
+  it('every era has a light colour', () => {
+    for (const e of eras) expect(e.mood.light, e.id).toMatch(/^#[0-9a-f]{6}$/i);
+  });
+
   it('sourceUrl is an https URL', () => {
     expect(new URL(sourceUrl).protocol).toBe('https:');
   });

@@ -6,17 +6,17 @@ Unofficial student project for I.BA_WEBXR (HSLU, HS 2026), not affiliated with S
 
 **Live:** https://im-tech-unfolded-559919.pages.switch.ch/ (open it on your phone)
 
-**Author:** Adhurim Thaqi · **Last updated:** 10.11.2026
+**Author:** Adhurim Thaqi · **Last updated:** 17.11.2026
 
 ---
 
-## Status at a glance (10.11.2026)
+## Status at a glance (17.11.2026)
 
 | | |
 |---|---|
-| **Working now** | Loading screen, start screen, error screens, 3D fallback view, ∞ track with arch viaduct, one train looping on it |
+| **Working now** | Loading screen, start screen, error screens, 3D fallback view, ∞ track with arch viaduct, train looping on it, timeline through all 5 eras (train, year and colour mood change) |
 | **In progress** | F3: ticket card artwork, tracking hints ("Ticket lost"), MindAR filter tuning on real phones |
-| **Next up** | F4 timeline with all 5 trains (due 25.11.2026) |
+| **Next up** | F5 sound and F6 info cards (due 02.12.2026) |
 | **Tracking library** | MindAR – final decision on 10.11.2026 (8th Wall was tested and dropped) |
 
 ## Features and progress
@@ -28,7 +28,7 @@ The features F1–F6 come from the [project proposal](Documentation/WebXR_Projec
 | **F1** Loading screen | Logo, title and a "Loading trains… %" bar | 04.11.2026 | ✅ Done 04.11.2026 |
 | **F2** Start, errors, fallback | "Start AR" button, camera/offline error messages, "View in 3D" without a ticket | 04.11.2026 | ✅ Done 04.11.2026 |
 | **F3** Tracking & endless loop | Ticket is recognised, ∞ track appears, train loops endlessly | 18.11.2026 | 🟡 Track + loop done 04.11.2026; real ticket, hints and tuning still open |
-| **F4** Timeline | Slider through 5 eras: train, colour mood and year change | 25.11.2026 | ⏳ Not started (5 train models already added 03.11.2026) |
+| **F4** Timeline | Slider through 5 eras: train, colour mood and year change | 25.11.2026 | ✅ Done 17.11.2026 (phone test still open) |
 | **F5** Sound | Era sounds with crossfade, mute button | 02.12.2026 | ⏳ Not started |
 | **F6** Train info & polish | Tap the train for an info card, "Ride again", QR code on the ticket | 02.12.2026 | ⏳ Not started |
 
@@ -61,13 +61,13 @@ Legend: ✅ done · 🟡 in progress · ⏳ not started
 | 10.11.2026 | **Decision: stay with MindAR.** 8th Wall test pages removed; MindAR test page kept for tuning |
 | 10.11.2026 | New logo (animated on the start screen) and favicon |
 | 10.11.2026 | **Site live on GitLab Pages:** https://im-tech-unfolded-559919.pages.switch.ch/ |
+| 17.11.2026 | **F4 timeline:** slider with 5 eras, train swap with a short shrink/grow transition, year counter, sepia → colour mood, Play button; the other 4 trains preload in the background |
 
 ### What comes next
 
 | Date | Milestone |
 |---|---|
 | 18.11.2026 | F3 finished: ticket tracking + ∞ loop with 1 train |
-| 25.11.2026 | F4 timeline + all 5 trains |
 | 02.12.2026 | F5 sound · F6 info cards & polish |
 | 09.12.2026 | Hosting, share preview image, failure-path and device testing |
 | 16.12.2026 | Demo station & oral report |
@@ -121,6 +121,23 @@ Every push to `main` runs the pipeline in [`.gitlab-ci.yml`](.gitlab-ci.yml) (se
 - [Vite](https://vite.dev/) – dev server and build
 - Vitest and Playwright – tests
 - Blender – train models (GLB)
+- [Source Serif 4](https://github.com/adobe-fonts/source-serif) (years, headings) and [Source Sans 3](https://github.com/adobe-fonts/source-sans) (text) – self-hosted in `src/assets/fonts/`, SIL Open Font License
+
+## How the trains are loaded
+
+There is no `<a-scene>` or `src="…glb"` written in `index.html`. The scene is built in JavaScript, and a train's path is passed along like this:
+
+1. The models are in `src/assets/trains/` (`steam.glb`, `krokodil.glb`, …).
+2. `src/content.js` says which era uses which model, e.g. `model: 'trains/steam.glb'`.
+3. `src/asset-urls.js` turns that short path into the real URL. Vite adds a hash to file names in the build (`steam-BxgYz2f7.glb`), so a path typed by hand would break after deploying.
+4. `src/main.js` passes the URLs of all five trains to the scene builder.
+5. `src/scene/build-scene.js` creates the `<a-asset-item>` (for the loading bar) and the `#train` entity with the `era-train` component, which loads and swaps the models.
+
+Open the browser's developer tools to see the finished `<a-scene>` in the DOM.
+
+**Why built in JavaScript?** The hashed URLs work after the build, all era data stays in one file (`content.js`), and AR mode and the 3D fallback share the same code instead of two copies of the scene.
+
+**Loading order (option 2: background preload).** Only the first era's train loads before "Start AR" is enabled, so the app starts fast. Once the first train is on screen (AR: when the ticket is first found; 3D: when the view opens), the other four are downloaded quietly one after another. By the time someone drags the slider, they are usually ready and the swap is instant. If one isn't ready yet, the current train stays and the timeline shows "Loading train…". Each model is downloaded once (about 630 KB for all five).
 
 ## Project structure
 
@@ -130,12 +147,13 @@ public/vendor/   A-Frame and MindAR (pinned versions)
 scripts/         Size budget check
 spikes/          MindAR tracking test page (dev server only, not in the build)
 src/
-  assets/        Train models (.glb) and the tracking target
-  components/    A-Frame components (track, drag-to-orbit)
+  assets/        Train models (.glb), fonts and the tracking target
+  components/    A-Frame components (track, era train swap, era colour mood, drag-to-orbit)
   scene/         Builds the AR scene and the 3D fallback scene
   track/         Maths and geometry of the ∞ track
-  ui/            Screens and loading bar
-  content.js     Era data (years, names, facts)
+  ui/            Screens, loading bar and timeline
+  content.js     Era data (years, names, facts, colour mood)
+  state.js       Current era, shared by the timeline, train and mood
   main.js        Entry point
 tests/
   unit/          Vitest tests
@@ -158,3 +176,4 @@ tests/
 - Era facts, info texts, sounds and the source link – placeholders for now.
 - Phone test of the tracking (discussion.md §1.7.2) and MindAR filter values (device-testing.md).
 - Share preview image (`og:image`) – can now use the live URL.
+- F4: phone test of the timeline; era light colours in `content.js` are first guesses. The fog tint from the design spec was left out because fog behaves unpredictably at AR scale.

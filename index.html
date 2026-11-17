@@ -44,7 +44,7 @@
   </head>
   <body>
     <main id="start-screen" class="screen overlay" data-mode="ar">
-      <!-- Endless Line logo (source: logo-svg.svg). Sleepers flow and the train runs the loop; paused for reduced motion. -->
+      <!-- Endless Line logo (source: public/logo-svg.svg). Sleepers flow and the train runs the loop; paused for reduced motion. -->
       <svg class="logo" viewBox="130 110 540 280" aria-hidden="true">
         <defs>
         <linearGradient id="logo-railGrad" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -158,6 +158,27 @@
 
     <div id="hud" class="hud" hidden>
       <p id="hint" class="hint" aria-live="polite" hidden></p>
+
+      <!-- F4 timeline. Stops and labels come from content.js (src/ui/timeline.js). -->
+      <section id="timeline" class="timeline" aria-label="Timeline" hidden>
+        <div class="timeline-head">
+          <p id="era-count" class="era-count" aria-hidden="true">Era 1 of 5</p>
+          <p id="era-year" class="era-year" aria-hidden="true">1902</p>
+          <p id="era-name" class="era-name"></p>
+          <p id="era-status" class="era-status" aria-live="polite" hidden></p>
+        </div>
+        <div class="timeline-row">
+          <button id="timeline-play" class="play-btn" type="button" aria-pressed="false" aria-label="Play through the eras">
+            <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+            <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" /></svg>
+          </button>
+          <div class="timeline-track">
+            <input id="timeline-slider" class="timeline-slider" type="range" min="0" max="4" step="1" value="0" aria-label="Era" />
+            <ol id="timeline-labels" class="timeline-labels" aria-hidden="true"></ol>
+          </div>
+        </div>
+      </section>
+
       <a class="hud-legal" href="legal.html">Impressum · Privacy · not SBB</a>
     </div>
 

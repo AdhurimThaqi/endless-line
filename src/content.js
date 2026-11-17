@@ -2,6 +2,7 @@
 // Names and years come from the proposal. Facts, top speeds and "built for" are
 // placeholders until Adhurim has checked them against SBB Historic / Wikipedia.
 // mood.saturation drives the colour mood: sepia (low) → full colour (1).
+// mood.light is the main light's colour: warm lamp-light in the old eras, neutral today.
 
 export const eras = [
   {
@@ -14,7 +15,7 @@ export const eras = [
     fact: 'Placeholder – fact by Adhurim.',
     model: 'trains/steam.glb',
     sound: 'sounds/steam.mp3',
-    mood: { saturation: 0.15 },
+    mood: { saturation: 0.15, light: '#ffcf94' },
   },
   {
     id: 'krokodil',
@@ -26,7 +27,7 @@ export const eras = [
     fact: 'Placeholder – fact by Adhurim.',
     model: 'trains/krokodil.glb',
     sound: 'sounds/early-electric.mp3',
-    mood: { saturation: 0.35 },
+    mood: { saturation: 0.35, light: '#ffdcae' },
   },
   {
     id: 're44ii',
@@ -38,7 +39,7 @@ export const eras = [
     fact: 'Placeholder – fact by Adhurim.',
     model: 'trains/re44ii.glb',
     sound: 'sounds/electric.mp3',
-    mood: { saturation: 0.6 },
+    mood: { saturation: 0.6, light: '#ffeacc' },
   },
   {
     id: 're460',
@@ -50,7 +51,7 @@ export const eras = [
     fact: 'Placeholder – fact by Adhurim.',
     model: 'trains/re460.glb',
     sound: 'sounds/modern.mp3',
-    mood: { saturation: 0.85 },
+    mood: { saturation: 0.85, light: '#fff3e3' },
   },
   {
     id: 'giruno',
@@ -62,7 +63,7 @@ export const eras = [
     fact: 'Placeholder – fact by Adhurim.',
     model: 'trains/giruno.glb',
     sound: 'sounds/modern-chime.mp3',
-    mood: { saturation: 1 },
+    mood: { saturation: 1, light: '#ffffff' },
   },
 ];
 

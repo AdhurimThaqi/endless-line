@@ -16,6 +16,7 @@ function el(tag, attrs = {}, children = []) {
 function buildContent({ showTicket }) {
   const children = [
     el('a-entity', { id: 'track', 'infinity-track': '' }),
+    // era-train is set once the scene is attached (see buildScene).
     el('a-entity', {
       id: 'train',
       class: 'train',
@@ -34,18 +35,27 @@ function buildContent({ showTicket }) {
 }
 
 /**
- * Creates the scene inside `container` and resolves once it (and the first train) has loaded.
- * @param {{ container: HTMLElement, mode: 'ar' | 'fallback', trainUrl: string, targetUrl?: string,
+ * Creates the scene inside `container` and resolves once it (and the current era's train) has loaded.
+ * @param {{ container: HTMLElement, mode: 'ar' | 'fallback', models: string[], era?: number,
+ *           mood: { saturation: number, light: string }, targetUrl?: string,
  *           onProgress?: (fraction: number | null) => void }} options
  * @returns {Promise<HTMLElement>} the <a-scene>
  */
-export function buildScene({ container, mode, trainUrl, targetUrl, onProgress = () => {} }) {
+export function buildScene({ container, mode, models, era = 0, mood, targetUrl, onProgress = () => {} }) {
+  const trainUrl = models[era];
+  // Only for the loading bar's progress events. era-train reads the same file from three.js's
+  // cache (A-Frame turns it on), so it is downloaded once.
   const trainAsset = el('a-asset-item', { id: 'train-model', src: trainUrl });
   // Long timeout: the loading screen should wait for the real model, not give up after 3 s.
   const assets = el('a-assets', { timeout: '60000' }, [trainAsset]);
   const lights = [
     el('a-entity', { light: 'type: ambient; intensity: 0.9; color: #ffffff' }),
-    el('a-entity', { light: 'type: directional; intensity: 1.6; color: #fff4e6', position: '0.5 1.5 1' }),
+    // Its colour follows the era (era-mood).
+    el('a-entity', {
+      light: `type: directional; intensity: 1.6; color: ${mood.light}`,
+      position: '0.5 1.5 1',
+      'data-mood-light': '',
+    }),
   ];
 
   const scene = el('a-scene', {
@@ -55,6 +65,7 @@ export function buildScene({ container, mode, trainUrl, targetUrl, onProgress = 
     'device-orientation-permission-ui': 'enabled: false',
     'loading-screen': 'enabled: false',
     'data-mode': mode,
+    'era-mood': `saturation: ${mood.saturation}; light: ${mood.light}`,
   });
 
   if (mode === 'ar') {
@@ -105,8 +116,7 @@ export function buildScene({ container, mode, trainUrl, targetUrl, onProgress = 
   });
 
   container.append(scene);
-  // Set only now: '#train-model' is looked up in the document, so the scene must be attached first.
-  train.setAttribute('gltf-model', '#train-model');
+  train.setAttribute('era-train', { models, era });
   return Promise.all([sceneLoaded, trainLoaded]).then(() => scene);
 }
 

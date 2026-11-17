@@ -59,6 +59,8 @@ a {
 .title {
   margin: 0;
   font-family: var(--font-heading);
+  font-weight: 600;
+  letter-spacing: -0.01em;
   font-size: clamp(2rem, 9vw, 3rem);
   line-height: 1.1;
 }
@@ -171,6 +173,7 @@ a:focus-visible {
 .message-title {
   margin: 0;
   font-family: var(--font-heading);
+  font-weight: 600;
   font-size: 1.5rem;
   line-height: 1.2;
 }
@@ -259,4 +262,229 @@ body.is-xr {
   white-space: nowrap;
   pointer-events: auto;
   text-shadow: 0 1px 2px rgb(0 0 0 / 0.8);
+}
+
+/* F4 timeline: a panel at the bottom, above the legal link. Only the panel takes touches;
+   the rest of the HUD lets them through to the scene. */
+.timeline {
+  --thumb: 26px;
+  position: absolute;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + var(--tap-size) + 4px);
+  transform: translateX(-50%);
+  width: min(calc(100% - var(--space) * 2), 34rem);
+  padding: 14px 18px 12px;
+  border: 1px solid rgb(255 255 255 / 0.08);
+  border-radius: 18px;
+  background: rgb(15 20 32 / 0.86);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.35);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  pointer-events: auto;
+  touch-action: pan-x;
+}
+
+.timeline-head {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-rows: auto auto;
+  column-gap: 14px;
+  align-items: end;
+}
+
+.era-count {
+  grid-column: 1 / -1;
+  margin: 0 0 2px;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.era-year {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 2.5rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--text-color);
+}
+
+.era-name {
+  margin: 0 0 3px;
+  min-width: 0;
+  color: var(--text-color);
+  font-size: 1.0625rem;
+  line-height: 1.3;
+}
+
+.era-nickname {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.era-status {
+  margin: 0 0 4px;
+  color: var(--accent-color);
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.timeline-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-top: 10px;
+}
+
+.play-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap-size);
+  height: var(--tap-size);
+  border: 0;
+  border-radius: 50%;
+  background: var(--main-color);
+  color: var(--on-main-color);
+  cursor: pointer;
+  transition: transform 0.15s ease-out;
+}
+
+.play-btn:active {
+  transform: scale(0.94);
+}
+
+.play-btn svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+
+.play-btn .icon-pause,
+.play-btn.is-playing .icon-play {
+  display: none;
+}
+
+.play-btn.is-playing .icon-pause {
+  display: block;
+}
+
+.play-btn:focus-visible,
+.timeline-slider:focus-visible {
+  outline: 3px solid var(--accent-color);
+  outline-offset: 3px;
+}
+
+.timeline-track {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+/* Native range input, restyled: 44 px tall hit area, round thumb.
+   The red fill runs from the first stop to the thumb (--progress is set by timeline.js). */
+.timeline-slider {
+  --progress: 0;
+  --fill: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--progress));
+  display: block;
+  width: 100%;
+  height: var(--tap-size);
+  margin: 0;
+  background: transparent;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+
+.timeline-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--main-color) var(--fill), rgb(255 255 255 / 0.14) var(--fill));
+}
+
+.timeline-slider::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--main-color) var(--fill), rgb(255 255 255 / 0.14) var(--fill));
+}
+
+.timeline-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: var(--thumb);
+  height: var(--thumb);
+  margin-top: calc((4px - var(--thumb)) / 2);
+  border: 3px solid var(--text-color);
+  border-radius: 50%;
+  background: var(--main-color);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.4);
+}
+
+.timeline-slider::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--thumb);
+  height: var(--thumb);
+  border: 3px solid var(--text-color);
+  border-radius: 50%;
+  background: var(--main-color);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.4);
+}
+
+/* Year labels, each centred under its stop (stops sit half a thumb in from each end),
+   with a small tick that marks the stop on the line above. */
+.timeline-labels {
+  position: relative;
+  height: 1.25rem;
+  margin: -12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline-labels li {
+  position: absolute;
+  left: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--at));
+  transform: translateX(-50%);
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: lining-nums tabular-nums;
+  line-height: 1.25rem;
+  transition: color 0.2s;
+}
+
+.timeline-labels li.is-current {
+  color: var(--text-color);
+  font-weight: 600;
+}
+
+/* Bigger screens (tablet, laptop): more room for the year. */
+@media (min-width: 768px) {
+  .timeline {
+    --thumb: 24px;
+    bottom: calc(var(--tap-size) + 16px);
+    width: 38rem;
+    padding: 18px 24px 14px;
+  }
+
+  .era-year {
+    font-size: 3.25rem;
+  }
+
+  .era-name {
+    font-size: 1.1875rem;
+  }
+
+  .timeline-labels li {
+    font-size: 0.875rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .play-btn,
+  .timeline-labels li {
+    transition: none;
+  }
 }
