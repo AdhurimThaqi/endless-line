@@ -6,7 +6,12 @@ export default defineConfig({
   base: './',
   plugins: [basicSsl()],
   server: { host: true },
-  preview: { host: true },
+  preview: {
+    host: true,
+    // HTTP/1.1 only: Node's HTTP/2 server crashes the preview (ERR_HTTP2_INVALID_STREAM) when a
+    // browser test closes a page while a model is still downloading.
+    https: { ALPNProtocols: ['http/1.1'] },
+  },
   build: {
     rolldownOptions: {
       input: { main: 'index.html', legal: 'legal.html' },
