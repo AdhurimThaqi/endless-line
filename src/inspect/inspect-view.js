@@ -14,9 +14,11 @@ const BACKDROP = '#0f1420';
 
 /**
  * @param {{ getScene: () => HTMLElement | null, getModel: () => object | null,
- *           eraOf: () => number | null, eras: object[] }} options
+ *           eraOf: () => number | null, eras: object[], beforeBack?: () => boolean }} options
+ *   beforeBack: called on the back gesture while open; returns true if it closed a layer on
+ *   top (the info card), so inspect stays open.
  */
-export function createInspectView({ getScene, getModel, eraOf, eras }) {
+export function createInspectView({ getScene, getModel, eraOf, eras, beforeBack = () => false }) {
   const root = document.getElementById('inspect');
   const year = document.getElementById('inspect-year');
   const name = document.getElementById('inspect-name');
@@ -55,6 +57,19 @@ export function createInspectView({ getScene, getModel, eraOf, eras }) {
     light.target.position.set(0, 0, -distance);
     holder.add(light, light.target, new THREE.AmbientLight('#ffffff', 0.7));
 
+    const pivot = new THREE.Group();
+    pivot.position.set(0, 0, -distance);
+    holder.add(pivot);
+    camera.add(holder);
+    const parts = { holder, pivot, backdrop, distance, camera, clone: null, baseScale: 1, source: null };
+    putClone(parts, model);
+    return parts;
+  }
+
+  /** Puts a copy of `model` on the pivot (replacing the previous one), centred and sized. */
+  function putClone(parts, model) {
+    const { THREE } = window.AFRAME;
+    if (parts.clone) parts.pivot.remove(parts.clone);
     const clone = model.clone(true);
     clone.userData.inspectClone = true;
     clone.scale.setScalar(1);
@@ -63,19 +78,29 @@ export function createInspectView({ getScene, getModel, eraOf, eras }) {
     clone.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(clone);
     const size = box.getSize(new THREE.Vector3());
-    const center = box.getCenter(new THREE.Vector3());
-    clone.position.copy(center).negate(); // turn around the train's middle
-
-    const pivot = new THREE.Group();
-    pivot.position.set(0, 0, -distance);
-    pivot.add(clone);
-    holder.add(pivot);
+    clone.position.copy(box.getCenter(new THREE.Vector3())).negate(); // turn around the train's middle
+    parts.pivot.add(clone);
     // The train is 1.0 long along Z; seen from the side it is `size.z` wide on screen.
     const width = Math.max(size.x, size.z);
-    const baseScale = distance / fitDistance(width, camera.fov, camera.aspect, INSPECT.fill);
+    parts.baseScale = parts.distance / fitDistance(width, parts.camera.fov, parts.camera.aspect, INSPECT.fill);
+    parts.clone = clone;
+    parts.source = model;
+  }
 
-    camera.add(holder);
-    return { holder, pivot, clone, baseScale, backdrop };
+  function showHeader() {
+    const era = eras[eraOf() ?? 0];
+    year.textContent = String(era.year);
+    name.textContent = era.nickname ? `${era.name} “${era.nickname}”` : era.name;
+  }
+
+  /** While open: follow the train on the track (e.g. "Ride again" from the card on top). */
+  function refresh() {
+    if (!rig) return;
+    const model = getModel();
+    if (!model || model === rig.source) return;
+    putClone(rig, model);
+    apply();
+    showHeader();
   }
 
   function open() {
@@ -100,9 +125,7 @@ export function createInspectView({ getScene, getModel, eraOf, eras }) {
     Object.assign(view, { yaw: -90, pitch: 12, zoom: 1 });
     apply();
 
-    const era = eras[eraOf() ?? 0];
-    year.textContent = String(era.year);
-    name.textContent = era.nickname ? `${era.name} “${era.nickname}”` : era.name;
+    showHeader();
     root.hidden = false;
 
     history.pushState({ inspect: true }, '');
@@ -145,6 +168,10 @@ export function createInspectView({ getScene, getModel, eraOf, eras }) {
       return;
     }
     if (!rig) return;
+    if (beforeBack()) {
+      history.pushState({ inspect: true }, ''); // inspect stays open: restore its entry
+      return;
+    }
     pushedHistory = false; // the entry is already gone
     close();
   });
@@ -195,6 +222,7 @@ export function createInspectView({ getScene, getModel, eraOf, eras }) {
   return {
     open,
     close,
+    refresh,
     get isOpen() {
       return rig !== null;
     },

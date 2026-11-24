@@ -40,6 +40,12 @@ const inspect = createInspectView({
   getModel: () => trainOf(scene)?.currentModel() ?? null,
   eraOf: () => trainOf(scene)?.current ?? null,
   eras,
+  // Back gesture: the card on top closes first (like Escape).
+  beforeBack: () => {
+    if (!card.isOpen) return false;
+    card.close();
+    return true;
+  },
 });
 const hud = document.getElementById('hud');
 inspect.onOpen(() => {
@@ -80,6 +86,8 @@ function watchTaps(s) {
 function hitsTrain(s, event) {
   const train = trainOf(s);
   if (!train?.currentModel()) return false;
+  // A lost ticket hides the content but keeps its last pose: a hidden train can't be tapped.
+  for (let node = train.el.object3D; node; node = node.parent) if (!node.visible) return false;
   const { THREE } = window.AFRAME;
   const rect = s.canvas.getBoundingClientRect();
   const pointer = new THREE.Vector2(
@@ -103,7 +111,10 @@ state.onChange(({ index }) => {
 function watchTrain(s) {
   const train = s.querySelector('#train');
   train.addEventListener('era-loading', () => timeline.setStatus('Loading train…'));
-  train.addEventListener('era-shown', () => timeline.setStatus(null));
+  train.addEventListener('era-shown', () => {
+    timeline.setStatus(null);
+    inspect.refresh();
+  });
   train.addEventListener('era-error', () => timeline.setStatus("Couldn't load this train"));
 }
 

@@ -645,6 +645,46 @@ test.describe('Inspect mode', () => {
     await expect(layer(page)).toBeHidden();
   });
 
+  test('a tap where a hidden train was (ticket lost) does not open inspect', async ({ page }) => {
+    await open3dDebug(page);
+    const { x, y } = await trainPoint(page);
+    // MindAR hides the target's content when the ticket is lost but keeps its last pose.
+    await page.evaluate(() => (document.querySelector('#content').object3D.visible = false));
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(300);
+    await expect(layer(page)).toBeHidden();
+  });
+
+  test('back with the card open over inspect closes the card first', async ({ page }) => {
+    await open3dDebug(page);
+    await tapTrain(page);
+    await page.locator('#inspect-info').click();
+    await expect(page.locator('#info-card')).toBeVisible();
+    await page.goBack();
+    await expect(page.locator('#info-card')).toBeHidden();
+    await expect(layer(page)).toBeVisible();
+    await page.goBack();
+    await expect(layer(page)).toBeHidden();
+    expect(page.url()).toContain('/?debug');
+  });
+
+  test('Ride again from the card over inspect shows the 1902 train in inspect', async ({ page }) => {
+    await open3dDebug(page);
+    await page.getByRole('slider', { name: 'Era' }).fill('4');
+    await expect.poll(() => shows(page, 4), LOAD_TIMEOUT).toBe(true);
+    await tapTrain(page);
+    await expect(page.locator('#inspect-year')).toHaveText('2019');
+    await page.locator('#inspect-info').click();
+    await page.getByRole('button', { name: 'Ride again' }).click();
+    await expect(page.locator('#inspect-year')).toHaveText('1902', LOAD_TIMEOUT);
+    const eras = await page.evaluate(() => {
+      const found = [];
+      document.querySelector('a-scene').camera.traverse((n) => n.userData.inspectClone && found.push(n.userData.era));
+      return found;
+    });
+    expect(eras).toEqual([0]);
+  });
+
   test('rebuilding the scene closes the card and inspect', async ({ page }) => {
     await page.addInitScript(() => {
       if (!navigator.mediaDevices) return;
