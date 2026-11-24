@@ -61,7 +61,9 @@ export function createInfoCard({ eras, state, sourceUrl, onLookCloser }) {
     open() {
       if (isOpen) return;
       isOpen = true;
-      returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : opener;
+      // Safari doesn't focus a clicked button, so activeElement may be <body>: fall back to Info.
+      const active = document.activeElement;
+      returnFocus = active instanceof HTMLElement && active !== document.body ? active : opener;
       render(state.index);
       backdrop.hidden = false;
       sheet.hidden = false;
