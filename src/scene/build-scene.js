@@ -14,6 +14,7 @@ function el(tag, attrs = {}, children = []) {
 function buildContent({ showTicket }) {
   const children = [
     el('a-entity', { id: 'track', 'infinity-track': '' }),
+    el('a-entity', { id: 'scenery', 'track-scenery': '' }),
     // The train; era-train is set once the scene is attached (see buildScene).
     el('a-entity', { id: 'train', class: 'train' }),
   ];

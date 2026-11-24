@@ -3,6 +3,7 @@ import { assetUrl } from './asset-urls.js';
 import { registerDragOrbit } from './components/drag-orbit.js';
 import { registerEraMood } from './components/era-mood.js';
 import { registerTrack } from './components/track.js';
+import { registerTrackScenery } from './components/track-scenery.js';
 import { registerEraTrain } from './components/era-train.js';
 import { eras } from './content.js';
 import { detectSupport, readEnvironment } from './detect.js';
@@ -133,6 +134,7 @@ async function boot() {
     await loadLibraries((loaded, total) => setProgress('libs', loaded / total));
     registerDragOrbit(window.AFRAME);
     registerTrack(window.AFRAME);
+    registerTrackScenery(window.AFRAME);
     registerEraTrain(window.AFRAME);
     registerEraMood(window.AFRAME);
     await prepare(support.mode === 'ar' ? 'ar' : 'fallback');

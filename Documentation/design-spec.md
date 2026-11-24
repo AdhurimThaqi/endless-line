@@ -162,6 +162,8 @@ Failure paths tested: denied permission, airplane mode, broken file name.
 - Sized for the trains at scale 0.2: gauge 0.0168 matches the models' wheelsets.
 - The component stores the curve on itself (`components['infinity-track'].curve`) so other components can read it.
 
+**Scenery (`track-scenery`, 24.11.2026):** low-poly conifers (one `InstancedMesh`, seeded scatter clear of the track), a few soft hills and a 3-layer mountain backdrop behind the far edge of the ticket. Built in code from `src/scenery/`; 3 meshes, ≈ 5k triangles; the era mood applies to it. Design: [design-feedback-rework.md](design-feedback-rework.md) §5.4.
+
 **The endless loop (in `era-train`)**
 - Each frame the train advances by `speed · dt` along the track (`u` taken mod 1). Each vehicle sits between its two bogie points (u ± bogie distance) and faces along the chord between them (`src/track/placement.js`), so it stays on the rails in curves and pitches on the ramps.
 - Wheels (`wheel_00…`) turn by distance / wheel radius, each with its own radius.

@@ -379,3 +379,54 @@ test.describe('F4 · steam smoke', () => {
     await expect.poll(async () => (await smokeSample(page)).alive, { timeout: 10_000 }).toBe(0);
   });
 });
+
+test.describe('Scenery around the track', () => {
+  const slider = (page) => page.getByRole('slider', { name: 'Era' });
+
+  const scenery = (page) =>
+    page.evaluate(() => {
+      const group = document.querySelector('#scenery').getObject3D('mesh');
+      const byName = Object.fromEntries(group.children.map((c) => [c.name, c]));
+      let triangles = 0;
+      let meshes = 0;
+      group.traverse((node) => {
+        if (!node.isMesh) return;
+        meshes += 1;
+        const g = node.geometry;
+        const perInstance = (g.index ? g.index.count : g.attributes.position.count) / 3;
+        triangles += perInstance * (node.isInstancedMesh ? node.count : 1);
+      });
+      const back = byName.backdrop.geometry.attributes.position;
+      let maxZ = -Infinity;
+      for (let i = 0; i < back.count; i += 1) maxZ = Math.max(maxZ, back.getZ(i));
+      return {
+        names: Object.keys(byName).sort(),
+        trees: byName.trees.count,
+        instanced: byName.trees.isInstancedMesh,
+        triangles,
+        meshes,
+        backdropMaxZ: maxZ,
+        moodPatched: group.userData.materials.every((m) => m.userData.eraMood === true),
+      };
+    });
+
+  test('trees, hills and a mountain backdrop, within budget', async ({ page }) => {
+    await page.goto('/');
+    await open3d(page);
+    const s = await scenery(page);
+    expect(s.names).toEqual(['backdrop', 'hills', 'trees']);
+    expect(s.instanced).toBe(true);
+    expect(s.trees).toBeGreaterThanOrEqual(60);
+    expect(s.trees).toBeLessThanOrEqual(90);
+    expect(s.triangles).toBeLessThanOrEqual(15_000);
+    expect(s.meshes).toBeLessThanOrEqual(4);
+    expect(s.backdropMaxZ).toBeLessThanOrEqual(-0.25); // behind the far edge of the ticket
+  });
+
+  test('the scenery follows the era colour mood', async ({ page }) => {
+    await page.goto('/');
+    await open3d(page);
+    await slider(page).fill('4');
+    expect((await scenery(page)).moodPatched).toBe(true);
+  });
+});
