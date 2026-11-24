@@ -5,11 +5,12 @@ import { registerEraMood } from './components/era-mood.js';
 import { registerTrack } from './components/track.js';
 import { registerTrackScenery } from './components/track-scenery.js';
 import { registerEraTrain } from './components/era-train.js';
-import { eras } from './content.js';
+import { eras, sourceUrl } from './content.js';
 import { detectSupport, readEnvironment } from './detect.js';
 import { loadLibraries } from './load-libs.js';
 import { buildScene, destroyScene } from './scene/build-scene.js';
 import { createEraState } from './state.js';
+import { createInfoCard } from './ui/info-card.js';
 import { createTimeline } from './ui/timeline.js';
 import {
   MESSAGES,
@@ -31,6 +32,13 @@ let scene = null;
 
 const state = createEraState(eras.length);
 const timeline = createTimeline({ eras, state });
+const card = createInfoCard({ eras, state, sourceUrl, onLookCloser: () => {} });
+
+// One Escape handler for the whole HUD: the topmost layer closes first.
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return;
+  if (card.isOpen) card.close();
+});
 
 const trainOf = (s) => s?.querySelector('#train')?.components['era-train'];
 
@@ -64,6 +72,7 @@ function showLoadFailed() {
 /** Builds a scene for `mode` and drives the loading bar while the first train downloads. */
 async function prepare(mode) {
   timeline.stop(); // the new scene is built for the current era; Play must not move on meanwhile
+  card.close();
   destroyScene(scene);
   scene = null;
   setReady(false);

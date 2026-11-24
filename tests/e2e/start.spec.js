@@ -430,3 +430,77 @@ test.describe('Scenery around the track', () => {
     expect((await scenery(page)).moodPatched).toBe(true);
   });
 });
+
+test.describe('F6 · info card', () => {
+  const slider = (page) => page.getByRole('slider', { name: 'Era' });
+  const infoButton = (page) => page.locator('#info-open');
+  const card = (page) => page.getByRole('dialog', { name: /./ });
+
+  test('an Info button opens the card for the current train', async ({ page }) => {
+    await page.goto('/');
+    await open3d(page);
+    await expect(infoButton(page)).toBeVisible();
+    const box = await infoButton(page).boundingBox();
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    await infoButton(page).click();
+    await expect(card(page)).toBeVisible();
+    await expect(page.locator('#info-era')).toHaveText('Era 1 / 5 · 1902');
+    await expect(page.locator('#info-name')).toHaveText('A 3/5');
+    await expect(page.locator('#info-next')).toHaveText('Next era → 1919');
+    // Unknown values are left out, not shown empty.
+    await expect(page.locator('#info-nickname')).toBeHidden();
+    await expect(page.locator('#info-speed-row')).toBeHidden();
+  });
+
+  test('the card follows the era while it is open', async ({ page }) => {
+    await page.goto('/');
+    await open3d(page);
+    await infoButton(page).click();
+    await page.evaluate(() => {
+      const s = document.getElementById('timeline-slider');
+      s.value = '2';
+      s.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await expect(page.locator('#info-name')).toHaveText('Re 4/4 II');
+    await expect(page.locator('#info-era')).toHaveText('Era 3 / 5 · 1964');
+  });
+
+  test('✕, the backdrop and Escape close it', async ({ page }) => {
+    await page.goto('/');
+    await open3d(page);
+    await infoButton(page).click();
+    await card(page).getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(card(page)).toBeHidden();
+    await expect(infoButton(page)).toBeFocused();
+    await infoButton(page).click();
+    await page.locator('#info-backdrop').click({ position: { x: 10, y: 10 } });
+    await expect(card(page)).toBeHidden();
+    await infoButton(page).click();
+    await page.keyboard.press('Escape');
+    await expect(card(page)).toBeHidden();
+  });
+
+  test('on the last era: Ride again and the source link', async ({ page }) => {
+    await page.goto('/');
+    await open3d(page);
+    await slider(page).fill('4');
+    await infoButton(page).click();
+    await expect(page.locator('#info-next')).toBeHidden();
+    const source = page.locator('#info-source');
+    await expect(source).toBeVisible();
+    await expect(source).toHaveAttribute('target', '_blank');
+    await expect(source).toHaveAttribute('rel', 'noopener');
+    await page.getByRole('button', { name: 'Ride again' }).click();
+    await expect(page.locator('#era-year')).toHaveText('1902');
+    await expect(page.locator('#info-name')).toHaveText('A 3/5');
+  });
+
+  test('Look closer closes the card', async ({ page }) => {
+    await page.goto('/');
+    await open3d(page);
+    await infoButton(page).click();
+    await page.getByRole('button', { name: 'Look closer' }).click();
+    await expect(card(page)).toBeHidden();
+  });
+});

@@ -167,6 +167,10 @@
           <p id="era-name" class="era-name"></p>
           <p id="era-status" class="era-status" aria-live="polite" hidden></p>
         </div>
+        <button id="info-open" class="info-btn" type="button" aria-haspopup="dialog" aria-controls="info-card">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2" /><path d="M11 10.5h2V17h-2zM11 7h2v2h-2z" fill="currentColor" /></svg>
+          <span>Info</span>
+        </button>
         <div class="timeline-row">
           <button id="timeline-play" class="play-btn" type="button" aria-pressed="false" aria-label="Play through the eras">
             <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
@@ -180,6 +184,28 @@
       </section>
 
       <a class="hud-legal" href="legal.html">Impressum · Privacy · not SBB</a>
+
+      <!-- F6 info card about the current train (src/ui/info-card.js). Texts come from content.js. -->
+      <div id="info-backdrop" class="sheet-backdrop" hidden></div>
+      <section id="info-card" class="sheet" role="dialog" aria-modal="true" aria-labelledby="info-name" hidden>
+        <button id="info-close" class="sheet-close" type="button" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" /></svg>
+        </button>
+        <p id="info-era" class="era-count"></p>
+        <h2 id="info-name" class="sheet-title"></h2>
+        <p id="info-nickname" class="sheet-nickname"></p>
+        <dl class="sheet-facts">
+          <div id="info-speed-row"><dt>Top speed</dt><dd id="info-speed"></dd></div>
+          <div id="info-built-row"><dt>Built for</dt><dd id="info-built"></dd></div>
+        </dl>
+        <p id="info-fact" class="sheet-fact"></p>
+        <p id="info-next" class="sheet-next"></p>
+        <div class="sheet-actions">
+          <button id="info-look" class="btn" type="button">Look closer</button>
+          <button id="info-again" class="btn btn--secondary" type="button" hidden>Ride again</button>
+        </div>
+        <a id="info-source" class="sheet-source" target="_blank" rel="noopener" hidden>More about Swiss rail history</a>
+      </section>
     </div>
 
     <script type="module" src="/src/main.js"></script>

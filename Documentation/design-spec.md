@@ -194,6 +194,7 @@ Failure paths tested: denied permission, airplane mode, broken file name.
 ### F6 · Train info, end state & production polish
 
 - Tapping the train: `cursor="rayOrigin: mouse"` + `raycaster="objects: .train-hit"`; an invisible hit box around the train makes it easy to hit despite movement.
+- **Info button (24.11.2026, after feedback):** an always-visible "Info" button in the timeline panel opens the card for the current train; the card follows the era while open and offers "Look closer" (inspect mode). See [design-feedback-rework.md](design-feedback-rework.md) §5.2.
 - **Info card:** HTML bottom sheet above the canvas (`role="dialog"`, `aria-modal`), CSS transition ≤ 300 ms. Shows "ERA n / 5 · year", name, nickname, top speed, built for, one-sentence fact, "Now playing: …", and **"Next era → year"**. Closes with ✕ or a tap on the backdrop. Text ≥ 16 px, targets ≥ 44 px.
 - **End state:** after reaching the last era, the card offers **"Ride again"** (back to era 1) and a link to the source (`target="_blank" rel="noopener"`).
 - "Impressum · Privacy · not affiliated with SBB" link on every screen → `legal.html`. Privacy note: camera images stay on the device; no analytics, no cookies.
