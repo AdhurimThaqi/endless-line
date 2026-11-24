@@ -168,3 +168,11 @@ Limits of this test: a rendered video has no motion blur, noise, autofocus or gl
 8. XR Engine License Agreement (Niantic Spatial), `LICENSE` in the engine binary repository. https://github.com/8thwall/engine/blob/main/LICENSE
 9. 8th Wall docs – FAQ, "Distributed Engine Binary License and Permitted Use". https://8thwall.org/docs/migration/faq
 10. 8th Wall – official A-Frame image-target example (setup used for the spike). https://github.com/8thwall/aframe-image-targets-example
+
+
+# First feedback with the professor
+- We want something to show so the idea of having one train instead of a row of 5 different trains is better
+- For next time we print out the target with the trackers and test it 
+- Having a cta button which shows the card info for each train and some learning information 
+- Add interactions to it. Example you can click on the train and the train will spawn in a new layer you can zoom in, rotate the train and kind of check each train seperately what is made of how it looks and kind of experince it.
+- The infinit road is questionable so we need to make the illusion that the train is moving maybe 
