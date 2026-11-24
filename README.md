@@ -64,7 +64,7 @@ Legend: ✅ done · 🟡 in progress · ⏳ not started
 | 17.11.2026 | **F4 timeline:** slider with 5 eras, year counter, sepia → colour mood, Play button; the other 4 trains preload in the background |
 | 17.11.2026 | Fonts: Source Serif 4 + Source Sans 3 (self-hosted) |
 | 17.11.2026 | **Coupled train** ([design](Documentation/design-coupled-train.md)): each era's locomotive couples in front instead of replacing the last, each keeps its own era colour, year labels above, steam smoke from the 1902 engine |
-| 24.11.2026 | **After the first feedback** ([design](Documentation/design-feedback-rework.md)): back to one train per era |
+| 24.11.2026 | **After the first feedback** ([design](Documentation/design-feedback-rework.md)): back to one train per era; trees, hills and mountains around the track; Info button with a card per train; inspect mode (tap the train to turn and zoom it) |
 
 ### What comes next
 

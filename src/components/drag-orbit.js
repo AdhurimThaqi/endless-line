@@ -13,6 +13,7 @@ export function registerDragOrbit(AFRAME) {
       tilt: { default: 0 },
       minTilt: { default: -10 },
       maxTilt: { default: 45 },
+      enabled: { default: true }, // off while inspect mode is open
     },
 
     init() {
@@ -44,7 +45,7 @@ export function registerDragOrbit(AFRAME) {
     },
 
     onDown(event) {
-      if (this.pointer !== null) return; // one finger only
+      if (this.pointer !== null || !this.data.enabled) return; // one finger only
       this.pointer = event.pointerId;
       this.last = { x: event.clientX, y: event.clientY };
       this.canvas.setPointerCapture?.(event.pointerId);

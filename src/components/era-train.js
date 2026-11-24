@@ -9,6 +9,8 @@
 //   so there is never zero or two trains.
 // - Steam smoke from the chimney while the 1902 engine is on the track.
 //
+// - An invisible hit box (`hitBox`, 1.4 × the model's bounds) makes the moving train easy to tap.
+//
 // Events: 'model-loaded' (bubbles; every model that enters the scene, for era-mood and the
 // loader), 'model-error' if the first train can't load, and, not bubbling, 'era-loading'
 // { index } while the picked era's model downloads, 'era-shown' { index } once it is on the
@@ -56,6 +58,10 @@ export function registerEraTrain(AFRAME) {
       this.wheels = [];
       this.matrix = new THREE.Matrix4();
       this.basis = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+      this.hitBox = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial());
+      this.hitBox.name = 'train-hit';
+      this.hitBox.visible = false; // never drawn; the raycaster still finds it
+      this.group.add(this.hitBox);
       this.smoke = null;
       this.chimney = null; // chimney top in model space, while the steam engine is shown
       this.puffPoint = new THREE.Vector3();
@@ -68,6 +74,8 @@ export function registerEraTrain(AFRAME) {
       this.removed = true;
       this.smoke?.dispose();
       this.el.object3D.remove(this.group);
+      this.hitBox.geometry.dispose();
+      this.hitBox.material.dispose();
       for (const model of this.loaded.values()) dispose(model);
       this.loaded.clear();
       this.requests.clear();
@@ -137,6 +145,7 @@ export function registerEraTrain(AFRAME) {
 
     put(index, model, scale) {
       if (this.model) this.group.remove(this.model);
+      this.fitHitBox(model);
       model.scale.setScalar(scale);
       this.group.add(model);
       this.model = model;
@@ -145,6 +154,16 @@ export function registerEraTrain(AFRAME) {
       this.chimney = index === STEAM ? this.findChimney(model) : null;
       this.el.emit('model-loaded', { format: 'gltf', model });
       this.el.emit('era-shown', { index }, false);
+    },
+
+    /** Sizes the hit box to 1.4 × the model's bounds (model space, before it is shrunk for a swap). */
+    fitHitBox(model) {
+      model.scale.setScalar(1);
+      model.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(model);
+      const size = box.getSize(new THREE.Vector3()).multiplyScalar(1.4);
+      this.hitBox.scale.set(Math.max(size.x, 0.01), Math.max(size.y, 0.01), Math.max(size.z, 0.01));
+      box.getCenter(this.hitBox.position);
     },
 
     /** Jumps a running swap to its end state. */

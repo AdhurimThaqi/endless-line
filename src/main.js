@@ -11,6 +11,8 @@ import { loadLibraries } from './load-libs.js';
 import { buildScene, destroyScene } from './scene/build-scene.js';
 import { createEraState } from './state.js';
 import { createInfoCard } from './ui/info-card.js';
+import { createInspectView } from './inspect/inspect-view.js';
+import { isTap } from './inspect/view-limits.js';
 import { createTimeline } from './ui/timeline.js';
 import {
   MESSAGES,
@@ -32,15 +34,62 @@ let scene = null;
 
 const state = createEraState(eras.length);
 const timeline = createTimeline({ eras, state });
-const card = createInfoCard({ eras, state, sourceUrl, onLookCloser: () => {} });
+const card = createInfoCard({ eras, state, sourceUrl, onLookCloser: () => inspect.open() });
+const inspect = createInspectView({
+  getScene: () => scene,
+  getModel: () => trainOf(scene)?.currentModel() ?? null,
+  eraOf: () => trainOf(scene)?.current ?? null,
+  eras,
+});
+const hud = document.getElementById('hud');
+inspect.onOpen(() => {
+  timeline.stop();
+  timeline.hide();
+  hud.classList.add('is-inspecting'); // hint and legal link step aside
+});
+inspect.onClose(() => {
+  hud.classList.remove('is-inspecting');
+  if (scene) timeline.show();
+});
+document.getElementById('inspect-info').addEventListener('click', () => card.open());
 
 // One Escape handler for the whole HUD: the topmost layer closes first.
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
   if (card.isOpen) card.close();
+  else if (inspect.isOpen) inspect.close();
 });
 
 const trainOf = (s) => s?.querySelector('#train')?.components['era-train'];
+
+/** A tap (not a drag) on the train opens inspect mode. */
+function watchTaps(s) {
+  const canvas = s.canvas;
+  let down = null;
+  canvas.addEventListener('pointerdown', (event) => {
+    down = event.isPrimary ? { x: event.clientX, y: event.clientY, t: event.timeStamp } : null;
+  });
+  canvas.addEventListener('pointerup', (event) => {
+    const up = { x: event.clientX, y: event.clientY, t: event.timeStamp };
+    if (!down || !isTap(down, up) || inspect.isOpen || card.isOpen) return;
+    down = null;
+    if (hitsTrain(s, event)) inspect.open();
+  });
+}
+
+function hitsTrain(s, event) {
+  const train = trainOf(s);
+  if (!train?.currentModel()) return false;
+  const { THREE } = window.AFRAME;
+  const rect = s.canvas.getBoundingClientRect();
+  const pointer = new THREE.Vector2(
+    ((event.clientX - rect.left) / rect.width) * 2 - 1,
+    -((event.clientY - rect.top) / rect.height) * 2 + 1,
+  );
+  const raycaster = new THREE.Raycaster();
+  raycaster.setFromCamera(pointer, s.camera);
+  return raycaster.intersectObject(train.hitBox, false).length > 0;
+}
 
 // One era change → train + colour mood. (F5 adds the sound here.)
 state.onChange(({ index }) => {
@@ -73,6 +122,7 @@ function showLoadFailed() {
 async function prepare(mode) {
   timeline.stop(); // the new scene is built for the current era; Play must not move on meanwhile
   card.close();
+  inspect.close();
   destroyScene(scene);
   scene = null;
   setReady(false);
@@ -88,6 +138,7 @@ async function prepare(mode) {
     onProgress: (fraction) => setProgress('train', fraction),
   });
   watchTrain(scene);
+  watchTaps(scene);
   setReady(true);
 }
 
@@ -154,7 +205,7 @@ async function boot() {
 }
 
 if (new URLSearchParams(location.search).has('debug')) {
-  window.__endless = { loadLibraries, state, get scene() { return scene; } };
+  window.__endless = { loadLibraries, state, card, inspect, get scene() { return scene; } };
 }
 
 boot();

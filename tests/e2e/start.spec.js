@@ -504,3 +504,167 @@ test.describe('F6 · info card', () => {
     await expect(card(page)).toBeHidden();
   });
 });
+
+test.describe('Inspect mode', () => {
+  const layer = (page) => page.locator('#inspect');
+
+  async function open3dDebug(page) {
+    await page.goto('/?debug');
+    await open3d(page);
+    await expect.poll(() => page.evaluate(() => !!document.querySelector('#train').components['era-train'].currentModel()), LOAD_TIMEOUT).toBe(true);
+  }
+
+  /** Screen point of the moving train's centre. */
+  const trainPoint = (page) =>
+    page.evaluate(() => {
+      const scene = document.querySelector('a-scene');
+      const train = document.querySelector('#train').components['era-train'];
+      const p = train.group.getWorldPosition(new AFRAME.THREE.Vector3()).project(scene.camera);
+      const rect = scene.canvas.getBoundingClientRect();
+      return { x: rect.left + ((p.x + 1) / 2) * rect.width, y: rect.top + ((1 - p.y) / 2) * rect.height };
+    });
+
+  async function tapTrain(page) {
+    const { x, y } = await trainPoint(page);
+    await page.mouse.click(x, y);
+  }
+
+  const inspectState = (page) =>
+    page.evaluate(() => {
+      const inspect = window.__endless.inspect;
+      const scene = document.querySelector('a-scene');
+      let clones = 0;
+      scene.camera.traverse((node) => node.userData.inspectClone && (clones += 1));
+      return {
+        open: inspect.isOpen,
+        clones,
+        contentVisible: document.querySelector('#content').object3D.visible,
+        ...inspect.view,
+      };
+    });
+
+  test('tapping the train opens it on its own, with year and name', async ({ page }) => {
+    await open3dDebug(page);
+    await page.locator('#timeline-play').click(); // Play stops when inspect opens
+    await tapTrain(page);
+    await expect(layer(page)).toBeVisible();
+    await expect(page.locator('#inspect-year')).toHaveText('1902');
+    await expect(page.locator('#inspect-name')).toHaveText('A 3/5');
+    await expect(page.locator('#timeline')).toBeHidden();
+    await expect(page.locator('#timeline-play')).toHaveAttribute('aria-pressed', 'false');
+    const s = await inspectState(page);
+    expect(s).toMatchObject({ open: true, clones: 1, contentVisible: false });
+  });
+
+  test('drag turns it, the wheel zooms within limits', async ({ page }) => {
+    await open3dDebug(page);
+    await tapTrain(page);
+    await expect(layer(page)).toBeVisible();
+    const before = await inspectState(page);
+    await page.mouse.move(200, 300);
+    await page.mouse.down();
+    await page.mouse.move(320, 300, { steps: 5 });
+    await page.mouse.up();
+    const turned = await inspectState(page);
+    expect(turned.yaw).toBeGreaterThan(before.yaw);
+    for (let i = 0; i < 30; i += 1) await page.mouse.wheel(0, -100);
+    await expect.poll(async () => (await inspectState(page)).zoom).toBe(2.5);
+  });
+
+  test('✕ closes it: the track and the driving train are back', async ({ page }) => {
+    await open3dDebug(page);
+    await tapTrain(page);
+    await page.locator('#inspect-close').click();
+    await expect(layer(page)).toBeHidden();
+    await expect(page.locator('#timeline')).toBeVisible();
+    const s = await inspectState(page);
+    expect(s).toMatchObject({ open: false, clones: 0, contentVisible: true });
+    const u = () => page.evaluate(() => document.querySelector('#train').components['era-train'].u);
+    const u0 = await u();
+    await expect.poll(u).not.toBe(u0);
+  });
+
+  test('Escape and the browser back gesture close it', async ({ page }) => {
+    await open3dDebug(page);
+    await tapTrain(page);
+    await page.keyboard.press('Escape');
+    await expect(layer(page)).toBeHidden();
+    await tapTrain(page);
+    await expect(layer(page)).toBeVisible();
+    await page.goBack();
+    await expect(layer(page)).toBeHidden();
+    expect(page.url()).toContain('/?debug');
+  });
+
+  test('Look closer on the info card opens it; Info inside opens the card on top', async ({ page }) => {
+    await open3dDebug(page);
+    await page.locator('#info-open').click();
+    await page.getByRole('button', { name: 'Look closer' }).click();
+    await expect(layer(page)).toBeVisible();
+    await page.locator('#inspect-info').click();
+    await expect(page.locator('#info-card')).toBeVisible();
+    // Escape closes the card first, then inspect.
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#info-card')).toBeHidden();
+    await expect(layer(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(layer(page)).toBeHidden();
+  });
+
+  test('dragging over the train turns the scene and does not open inspect', async ({ page }) => {
+    await open3dDebug(page);
+    const { x, y } = await trainPoint(page);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 120, y, { steps: 5 });
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+    await expect(layer(page)).toBeHidden();
+  });
+
+  test('an era change while open: after closing, exactly one train of the current era', async ({ page }) => {
+    await open3dDebug(page);
+    await tapTrain(page);
+    await expect(layer(page)).toBeVisible();
+    await page.evaluate(() => window.__endless.state.setEra(3));
+    await page.locator('#inspect-close').click();
+    await expect.poll(() => shows(page, 3), LOAD_TIMEOUT).toBe(true);
+  });
+
+  test('no train on the track yet: inspect does not open an empty layer', async ({ page }) => {
+    await open3dDebug(page);
+    const opened = await page.evaluate(() => {
+      const train = document.querySelector('#train').components['era-train'];
+      const model = train.model;
+      train.model = null;
+      const result = window.__endless.inspect.open();
+      train.model = model;
+      return result;
+    });
+    expect(opened).toBe(false);
+    await expect(layer(page)).toBeHidden();
+  });
+
+  test('rebuilding the scene closes the card and inspect', async ({ page }) => {
+    await page.addInitScript(() => {
+      if (!navigator.mediaDevices) return;
+      navigator.mediaDevices.getUserMedia = () =>
+        Promise.reject(new DOMException('Permission denied', 'NotAllowedError'));
+    });
+    await page.goto('/?debug');
+    await skipWithoutCamera(page);
+    await expect(startAr(page)).toBeEnabled(LOAD_TIMEOUT);
+    await startAr(page).click();
+    // The camera error shows; behind it, open both layers, then switch to 3D.
+    await page.evaluate(() => {
+      window.__endless.inspect.open();
+      window.__endless.card.open();
+    });
+    await page.getByRole('button', { name: 'View in 3D' }).click();
+    await expect(page.locator('#hint')).toHaveText('Drag to look around', LOAD_TIMEOUT);
+    await expect(layer(page)).toBeHidden();
+    await expect(page.locator('#info-card')).toBeHidden();
+    const s = await inspectState(page);
+    expect(s).toMatchObject({ open: false, clones: 0, contentVisible: true });
+  });
+});

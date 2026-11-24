@@ -185,6 +185,27 @@
 
       <a class="hud-legal" href="legal.html">Impressum · Privacy · not SBB</a>
 
+      <!-- Inspect mode: the train on its own to turn and zoom (src/inspect/inspect-view.js).
+           The layer takes the gestures; the 3D view behind it shows the train. -->
+      <section id="inspect" class="inspect" aria-label="Train up close" hidden>
+        <header class="inspect-head">
+          <div>
+            <p id="inspect-year" class="era-year"></p>
+            <p id="inspect-name" class="era-name"></p>
+          </div>
+          <div class="inspect-actions">
+            <button id="inspect-info" class="info-btn info-btn--inline" type="button" aria-haspopup="dialog" aria-controls="info-card">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2" /><path d="M11 10.5h2V17h-2zM11 7h2v2h-2z" fill="currentColor" /></svg>
+              <span>Info</span>
+            </button>
+            <button id="inspect-close" class="sheet-close sheet-close--inline" type="button" aria-label="Close">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" /></svg>
+            </button>
+          </div>
+        </header>
+        <p class="inspect-hint">Drag to turn · pinch to zoom</p>
+      </section>
+
       <!-- F6 info card about the current train (src/ui/info-card.js). Texts come from content.js. -->
       <div id="info-backdrop" class="sheet-backdrop" hidden></div>
       <section id="info-card" class="sheet" role="dialog" aria-modal="true" aria-labelledby="info-name" hidden>

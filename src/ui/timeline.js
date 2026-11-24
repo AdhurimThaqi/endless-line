@@ -157,6 +157,9 @@ export function createTimeline({ eras, state }) {
     show() {
       root.hidden = false;
     },
+    hide() {
+      root.hidden = true;
+    },
     /** "Loading train…" while the picked era's model is still downloading. */
     setStatus(text) {
       status.textContent = text ?? '';
