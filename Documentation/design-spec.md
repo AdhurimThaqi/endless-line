@@ -58,11 +58,11 @@ src/
   track/
     infinity-curve.js   the ∞ curve as pure math (arc length, frames, bridge profile)
     placement.js        where a vehicle sits on the curve (bogies → position + orientation)
-  train/                pure maths of the coupled train: layout, springs, chimney, puffs, smoke
+  train/                train helpers: wheels, chimney, puffs, smoke
     track-geometry.js   embankment, viaduct (deck, arches, piers), sleepers, rails as three.js meshes
   components/           A-Frame components
     track.js            infinity-track (builds the mesh, exposes the curve)
-    train-consist.js    the coupled train: loads, couples/uncouples, drives the cars, steam smoke
+    era-train.js        the train: loads, swaps per era, drives along the track, steam smoke
     era-mood.js         light colour and saturation per era
     drag-orbit.js       touch/mouse drag rotation for 3D mode
   audio/
@@ -71,7 +71,6 @@ src/
     loader.js           progress bar, hide on ready
     screens.js          start / scanning / error screens
     timeline.js         era slider, year counter, Play button
-    train-labels.js     year labels above the locomotives
     card.js             info card overlay
     hints.js            "Point your camera at the ticket", "Ticket lost…"
   styles/
@@ -163,7 +162,7 @@ Failure paths tested: denied permission, airplane mode, broken file name.
 - Sized for the trains at scale 0.2: gauge 0.0168 matches the models' wheelsets.
 - The component stores the curve on itself (`components['infinity-track'].curve`) so other components can read it.
 
-**The endless loop (now in `train-consist`, see F4)**
+**The endless loop (in `era-train`)**
 - Each frame the train advances by `speed · dt` along the track (`u` taken mod 1). Each vehicle sits between its two bogie points (u ± bogie distance) and faces along the chord between them (`src/track/placement.js`), so it stays on the rails in curves and pitches on the ramps.
 - Wheels (`wheel_00…`) turn by distance / wheel radius, each with its own radius.
 - `mod 1` on a closed curve → no jump at the loop start; arc-length sampling → constant speed through the crossing.
@@ -173,13 +172,13 @@ Failure paths tested: denied permission, airplane mode, broken file name.
 ### F4 · Timeline: travel through five eras
 
 - `timeline.js`: a native `<input type="range">` (accessible, one-thumb friendly) with 5 snap stops and era year labels; handle ≥ 44 px via CSS.
-- On change, `state.setEra(index)` notifies its listeners; `train-consist`, `era-mood`, `sound.js` and the year label react to it.
-- **Coupled train (`train-consist`, since 17.11.2026):** the slider sets how many locomotives run coupled — era *n* = eras 1 … *n*, newest in front, each in its own era colour, a year label above each, steam smoke from the 1902 engine. Coupling and uncoupling are spring-animated, so fast dragging and reversals stay smooth. Full design: [design-coupled-train.md](design-coupled-train.md). (Replaces the earlier single-train swap.)
+- On change, `state.setEra(index)` notifies its listeners; `era-train`, `era-mood`, `sound.js` and the year label react to it.
+- **One train per era (`era-train`, again since 24.11.2026 after the first feedback):** the slider swaps the train — the old one shrinks away, the new one grows in (≤ 600 ms) while it keeps driving; fast dragging always ends on the last picked era. Steam smoke while the 1902 engine is on the track. The coupled train of 17.11.2026 ([design-coupled-train.md](design-coupled-train.md)) was replaced; see [design-feedback-rework.md](design-feedback-rework.md).
 - **Year counter:** the label tweens from the old to the new year over the transition duration.
 - **Colour mood (`era-mood`):** per era `mood.saturation` (sepia 1902 → full colour 2019) applied to track/scene materials, plus light colour and fog tint.
 - **Play button:** auto-advances every ≈ 5 s, stops on any manual slider input.
 - **Play countdown (17.11.2026, approved):** so visitors can see when the next era comes. While Play runs, a lighter red segment grows on the slider from the current stop to the next over the 5 s; a thin ring around the Play button fills in the same rhythm; the next year's label brightens in the last second. Any slider input stops Play and clears the countdown. Reduced motion: ring and segment still show (they carry information), nothing pulses. Approaches considered: countdown number in the panel (rejected: more text to read, less glanceable) vs. the bar itself filling (chosen: the bar is where people already look).
-- Models not loaded yet (deferred) → a short "Loading train…" on the label; the locomotive joins once it has loaded, if it is still wanted.
+- Models not loaded yet (deferred) → a short "Loading train…" on the label; the train swaps once it has loaded, if it is still wanted.
 
 ### F5 · Sound
 

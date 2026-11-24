@@ -1,5 +1,5 @@
 // infinity-track: builds the ∞ track mesh and keeps the curve for others to read.
-// The train itself is driven by train-consist (src/components/train-consist.js).
+// The train itself is driven by era-train (src/components/era-train.js).
 
 import { createInfinityCurve } from '../track/infinity-curve.js';
 import { buildTrack } from '../track/track-geometry.js';

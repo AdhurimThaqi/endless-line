@@ -3,14 +3,13 @@ import { assetUrl } from './asset-urls.js';
 import { registerDragOrbit } from './components/drag-orbit.js';
 import { registerEraMood } from './components/era-mood.js';
 import { registerTrack } from './components/track.js';
-import { registerTrainConsist } from './components/train-consist.js';
+import { registerEraTrain } from './components/era-train.js';
 import { eras } from './content.js';
 import { detectSupport, readEnvironment } from './detect.js';
 import { loadLibraries } from './load-libs.js';
 import { buildScene, destroyScene } from './scene/build-scene.js';
 import { createEraState } from './state.js';
 import { createTimeline } from './ui/timeline.js';
-import { createTrainLabels } from './ui/train-labels.js';
 import {
   MESSAGES,
   setProgress,
@@ -31,16 +30,15 @@ let scene = null;
 
 const state = createEraState(eras.length);
 const timeline = createTimeline({ eras, state });
-const labels = createTrainLabels({ root: document.getElementById('train-labels'), eras });
 
-const trainOf = (s) => s?.querySelector('#train')?.components['train-consist'];
+const trainOf = (s) => s?.querySelector('#train')?.components['era-train'];
 
-// One era change → train length + colour mood. (F5 adds the sound here.)
+// One era change → train + colour mood. (F5 adds the sound here.)
 state.onChange(({ index }) => {
   if (!scene) return;
   const { saturation, light } = eras[index].mood;
   scene.setAttribute('era-mood', { saturation, light });
-  trainOf(scene)?.setLength(index + 1); // era n = eras 0 … n coupled
+  trainOf(scene)?.show(index).catch(() => {}); // failures are reported as 'era-error'
 });
 
 /** Hooks the timeline's status line to the train of a freshly built scene. */
@@ -65,7 +63,6 @@ function showLoadFailed() {
 /** Builds a scene for `mode` and drives the loading bar while the first train downloads. */
 async function prepare(mode) {
   timeline.stop(); // the new scene is built for the current era; Play must not move on meanwhile
-  labels.detach();
   destroyScene(scene);
   scene = null;
   setReady(false);
@@ -75,13 +72,12 @@ async function prepare(mode) {
     mode,
     models: MODELS,
     moods: MOODS,
-    era: state.index, // eras 0 … current load before Start; the others are preloaded later
+    era: state.index, // the current era loads before Start; the others are preloaded later
     mood: eras[state.index].mood,
     targetUrl: mode === 'ar' ? assetUrl(TARGET) : undefined,
     onProgress: (fraction) => setProgress('train', fraction),
   });
   watchTrain(scene);
-  labels.attach(scene);
   setReady(true);
 }
 
@@ -92,10 +88,6 @@ function startAr() {
   // Don't compete with the camera start-up: preload once the ticket has been found.
   const target = scene.querySelector('[mindar-image-target]');
   target?.addEventListener('targetFound', preloadOtherTrains, { once: true });
-  // Year labels only while the ticket is tracked (otherwise they'd float over the camera image).
-  labels.setTracking(false);
-  target?.addEventListener('targetFound', () => labels.setTracking(true));
-  target?.addEventListener('targetLost', () => labels.setTracking(false));
   scene.addEventListener('arError', () => {
     showMessage({
       ...MESSAGES.cameraBlocked,
@@ -121,7 +113,6 @@ async function openFallback() {
   }
   showXr();
   timeline.show();
-  labels.setTracking(true);
   showHint('Drag to look around');
   preloadOtherTrains();
 }
@@ -142,7 +133,7 @@ async function boot() {
     await loadLibraries((loaded, total) => setProgress('libs', loaded / total));
     registerDragOrbit(window.AFRAME);
     registerTrack(window.AFRAME);
-    registerTrainConsist(window.AFRAME);
+    registerEraTrain(window.AFRAME);
     registerEraMood(window.AFRAME);
     await prepare(support.mode === 'ar' ? 'ar' : 'fallback');
   } catch (error) {

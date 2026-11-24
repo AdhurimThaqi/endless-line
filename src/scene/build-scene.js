@@ -14,7 +14,7 @@ function el(tag, attrs = {}, children = []) {
 function buildContent({ showTicket }) {
   const children = [
     el('a-entity', { id: 'track', 'infinity-track': '' }),
-    // The coupled train; train-consist is set once the scene is attached (see buildScene).
+    // The train; era-train is set once the scene is attached (see buildScene).
     el('a-entity', { id: 'train', class: 'train' }),
   ];
   if (showTicket) {
@@ -28,16 +28,16 @@ function buildContent({ showTicket }) {
 }
 
 /**
- * Creates the scene inside `container` and resolves once it and the coupled train have loaded.
+ * Creates the scene inside `container` and resolves once it and the first train have loaded.
  * @param {{ container: HTMLElement, mode: 'ar' | 'fallback', models: string[], moods: number[],
  *           era?: number, mood: { saturation: number, light: string }, targetUrl?: string,
  *           onProgress?: (fraction: number | null) => void }} options
- *   era: current era; the train starts with eras 0 … era coupled.
+ *   era: current era; its train is the one loaded first.
  * @returns {Promise<HTMLElement>} the <a-scene>
  */
 export function buildScene({ container, mode, models, moods, era = 0, mood, targetUrl, onProgress = () => {} }) {
-  const trainUrl = models[0]; // the 1902 engine is always on the train
-  // Only for the loading bar's progress events. train-consist reads the same file from three.js's
+  const trainUrl = models[era];
+  // Only for the loading bar's progress events. era-train reads the same file from three.js's
   // cache (A-Frame turns it on), so it is downloaded once.
   const trainAsset = el('a-asset-item', { id: 'train-model', src: trainUrl });
   // Long timeout: the loading screen should wait for the real model, not give up after 3 s.
@@ -110,7 +110,7 @@ export function buildScene({ container, mode, models, moods, era = 0, mood, targ
   });
 
   container.append(scene);
-  train.setAttribute('train-consist', { models, moods, length: era + 1 });
+  train.setAttribute('era-train', { models, moods, era });
   return Promise.all([sceneLoaded, trainLoaded]).then(() => scene);
 }
 

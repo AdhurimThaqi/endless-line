@@ -1,5 +1,7 @@
 # Design: the coupled train (F4 extension)
 
+> **Replaced on 24.11.2026** by one train per era after the first feedback round, see [design-feedback-rework.md](design-feedback-rework.md). Kept as a record of the earlier iteration.
+
 **Status:** approved and built 17.11.2026 · **Extends:** design-spec.md §F4
 
 > Built as described, with one tuning change: the smoke puffs are larger (0.018 → 0.075 wide, rising 0.09) and twice as frequent as first estimated, because at the original size they were barely visible.
