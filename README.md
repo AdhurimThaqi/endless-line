@@ -65,6 +65,7 @@ Legend: ✅ done · 🟡 in progress · ⏳ not started
 | 17.11.2026 | Fonts: Source Serif 4 + Source Sans 3 (self-hosted) |
 | 17.11.2026 | **Coupled train** ([design](Documentation/design-coupled-train.md)): each era's locomotive couples in front instead of replacing the last, each keeps its own era colour, year labels above, steam smoke from the 1902 engine |
 | 24.11.2026 | **After the first feedback** ([design](Documentation/design-feedback-rework.md)): back to one train per era; trees, hills and mountains around the track; Info button with a card per train; inspect mode (tap the train to turn and zoom it) |
+| 24.11.2026 | **Modelled scenery:** the code-built trees and mountains replaced by a low-poly island modelled in Blender (lake, chalets, pines, flowers) |
 
 ### What comes next
 
@@ -106,6 +107,7 @@ No card at hand? Tap **"No ticket? View in 3D"** on the start screen.
 | `npm run preview` | Serve the production build over HTTPS |
 | `npm test` | Unit tests (Vitest) |
 | `npm run test:e2e` | Browser tests in Chromium, Firefox and WebKit (Playwright) |
+| `npm run scenery` | Turn the Blender export (`exports/endless-line-track-scenery.glb`) into the app's scenery model |
 | `npm run check:size` | Check the build against the size budgets (trains ≤ 3 MB, each sound ≤ 300 KB, total ≤ 8 MB) |
 
 ## Deployment (GitLab Pages)
@@ -147,10 +149,10 @@ Open the browser's developer tools to see the finished `<a-scene>` in the DOM.
 ```
 Documentation/   Proposal, technical design, device test log, technology decisions
 public/vendor/   A-Frame and MindAR (pinned versions)
-scripts/         Size budget check
+scripts/         Size budget check, scenery preparation
 spikes/          MindAR tracking test page (dev server only, not in the build)
 src/
-  assets/        Train models (.glb), fonts and the tracking target
+  assets/        Train and scenery models (.glb), fonts and the tracking target
   components/    A-Frame components (track, train, era colour mood, drag-to-orbit)
   scene/         Builds the AR scene and the 3D fallback scene
   track/         Maths and geometry of the ∞ track, placing a vehicle on it

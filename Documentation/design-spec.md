@@ -162,7 +162,7 @@ Failure paths tested: denied permission, airplane mode, broken file name.
 - Sized for the trains at scale 0.2: gauge 0.0168 matches the models' wheelsets.
 - The component stores the curve on itself (`components['infinity-track'].curve`) so other components can read it.
 
-**Scenery (`track-scenery`, 24.11.2026):** low-poly conifers (one `InstancedMesh`, seeded scatter clear of the track), a few soft hills and a 3-layer mountain backdrop behind the far edge of the ticket. Built in code from `src/scenery/`; 3 meshes, ≈ 5k triangles; the era mood applies to it. Design: [design-feedback-rework.md](design-feedback-rework.md) §5.4.
+**Scenery (`track-scenery`, 24.11.2026):** a low-poly island modelled in Blender by Adhurim: grass island with a lake, pines and broadleaf trees, bushes, flowers, rocks and four chalets, all clear of the track. `src/assets/scenery/scenery.glb` (≈ 310 KB, ≈ 11k triangles), loaded next to the first train; the era mood applies to it. The app keeps building the track in code. Workflow: export from Blender to `exports/endless-line-track-scenery.glb` (Y-up, 1 unit = ticket width, objects in a `scenery` group), then `npm run scenery` keeps only that group, centres it on the ticket and writes the asset. Design: [design-feedback-rework.md](design-feedback-rework.md) §5.4.
 
 **The endless loop (in `era-train`)**
 - Each frame the train advances by `speed · dt` along the track (`u` taken mod 1). Each vehicle sits between its two bogie points (u ± bogie distance) and faces along the chord between them (`src/track/placement.js`), so it stays on the rails in curves and pitches on the ramps.

@@ -205,7 +205,9 @@ test.describe('F4 · timeline and one train per era', () => {
 
   test('the other four trains are preloaded in the background', async ({ page }) => {
     const glbs = new Set();
-    page.on('requestfinished', (request) => /\.glb$/.test(request.url()) && glbs.add(request.url()));
+    // Train models only (the scenery is a GLB too).
+    const isTrain = (url) => /\.glb$/.test(url) && !/scenery/.test(url);
+    page.on('requestfinished', (request) => isTrain(request.url()) && glbs.add(request.url()));
     await page.goto('/');
     await open3d(page);
     await expect.poll(() => glbs.size, LOAD_TIMEOUT).toBe(5);
@@ -383,51 +385,51 @@ test.describe('F4 · steam smoke', () => {
 test.describe('Scenery around the track', () => {
   const slider = (page) => page.getByRole('slider', { name: 'Era' });
 
+  // The modelled scenery (src/assets/scenery/scenery.glb), once it has loaded.
   const scenery = (page) =>
     page.evaluate(() => {
-      const group = document.querySelector('#scenery').getObject3D('mesh');
-      const byName = Object.fromEntries(group.children.map((c) => [c.name, c]));
+      const model = document.querySelector('#scenery').getObject3D('mesh');
+      if (!model) return null;
+      const groups = model.getObjectByName('scenery').children.map((c) => c.name).sort();
       let triangles = 0;
-      let meshes = 0;
-      group.traverse((node) => {
+      const materials = [];
+      model.traverse((node) => {
         if (!node.isMesh) return;
-        meshes += 1;
         const g = node.geometry;
-        const perInstance = (g.index ? g.index.count : g.attributes.position.count) / 3;
-        triangles += perInstance * (node.isInstancedMesh ? node.count : 1);
+        triangles += (g.index ? g.index.count : g.attributes.position.count) / 3;
+        materials.push(...[].concat(node.material));
       });
-      const back = byName.backdrop.geometry.attributes.position;
-      let maxZ = -Infinity;
-      for (let i = 0; i < back.count; i += 1) maxZ = Math.max(maxZ, back.getZ(i));
+      const box = new window.AFRAME.THREE.Box3().setFromObject(model);
       return {
-        names: Object.keys(byName).sort(),
-        trees: byName.trees.count,
-        instanced: byName.trees.isInstancedMesh,
+        groups,
+        trees: model.getObjectByName('trees').children.length,
         triangles,
-        meshes,
-        backdropMaxZ: maxZ,
-        moodPatched: group.userData.materials.every((m) => m.userData.eraMood === true),
+        hasTrack: Boolean(model.getObjectByName('track')),
+        centre: box.getCenter(new window.AFRAME.THREE.Vector3()).toArray(),
+        moodPatched: materials.every((m) => m.userData.eraMood === true),
       };
     });
 
-  test('trees, hills and a mountain backdrop, within budget', async ({ page }) => {
+  test('the modelled island with trees, houses and a lake, within budget', async ({ page }) => {
     await page.goto('/');
     await open3d(page);
+    await expect.poll(() => scenery(page), LOAD_TIMEOUT).not.toBeNull();
     const s = await scenery(page);
-    expect(s.names).toEqual(['backdrop', 'hills', 'trees']);
-    expect(s.instanced).toBe(true);
-    expect(s.trees).toBeGreaterThanOrEqual(60);
-    expect(s.trees).toBeLessThanOrEqual(90);
+    expect(s.groups).toEqual(['bushes', 'flowers', 'hills', 'houses', 'rocks', 'trees']);
+    expect(s.trees).toBeGreaterThanOrEqual(40);
     expect(s.triangles).toBeLessThanOrEqual(15_000);
-    expect(s.meshes).toBeLessThanOrEqual(4);
-    expect(s.backdropMaxZ).toBeLessThanOrEqual(-0.25); // behind the far edge of the ticket
+    expect(s.hasTrack).toBe(false); // the track is built in code
+    // Centred on the ticket.
+    expect(Math.abs(s.centre[0])).toBeLessThan(0.05);
+    expect(Math.abs(s.centre[2])).toBeLessThan(0.05);
   });
 
   test('the scenery follows the era colour mood', async ({ page }) => {
     await page.goto('/');
     await open3d(page);
+    await expect.poll(() => scenery(page), LOAD_TIMEOUT).not.toBeNull();
     await slider(page).fill('4');
-    expect((await scenery(page)).moodPatched).toBe(true);
+    await expect.poll(async () => (await scenery(page)).moodPatched).toBe(true);
   });
 });
 

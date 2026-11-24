@@ -29,6 +29,7 @@ import {
 const TARGET = 'targets/placeholder.mind';
 const MODELS = eras.map((era) => assetUrl(era.model));
 const MOODS = eras.map((era) => era.mood.saturation);
+const SCENERY = assetUrl('scenery/scenery.glb');
 const container = document.getElementById('xr');
 let scene = null;
 
@@ -143,6 +144,7 @@ async function prepare(mode) {
     mode,
     models: MODELS,
     moods: MOODS,
+    scenery: SCENERY,
     era: state.index, // the current era loads before Start; the others are preloaded later
     mood: eras[state.index].mood,
     targetUrl: mode === 'ar' ? assetUrl(TARGET) : undefined,

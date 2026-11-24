@@ -10,11 +10,11 @@ function el(tag, attrs = {}, children = []) {
   return node;
 }
 
-/** The shared content (∞ track + train), built Y-up with the ticket lying in the XZ plane. */
-function buildContent({ showTicket }) {
+/** The shared content (∞ track, scenery, train), built Y-up with the ticket lying in the XZ plane. */
+function buildContent({ showTicket, scenery }) {
   const children = [
     el('a-entity', { id: 'track', 'infinity-track': '' }),
-    el('a-entity', { id: 'scenery', 'track-scenery': '' }),
+    el('a-entity', { id: 'scenery', 'track-scenery': `src: ${scenery}` }),
     // The train; era-train is set once the scene is attached (see buildScene).
     el('a-entity', { id: 'train', class: 'train' }),
   ];
@@ -30,13 +30,13 @@ function buildContent({ showTicket }) {
 
 /**
  * Creates the scene inside `container` and resolves once it and the first train have loaded.
- * @param {{ container: HTMLElement, mode: 'ar' | 'fallback', models: string[], moods: number[],
+ * @param {{ container: HTMLElement, mode: 'ar' | 'fallback', models: string[], moods: number[], scenery: string,
  *           era?: number, mood: { saturation: number, light: string }, targetUrl?: string,
  *           onProgress?: (fraction: number | null) => void }} options
  *   era: current era; its train is the one loaded first.
  * @returns {Promise<HTMLElement>} the <a-scene>
  */
-export function buildScene({ container, mode, models, moods, era = 0, mood, targetUrl, onProgress = () => {} }) {
+export function buildScene({ container, mode, models, moods, scenery, era = 0, mood, targetUrl, onProgress = () => {} }) {
   const trainUrl = models[era];
   // Only for the loading bar's progress events. era-train reads the same file from three.js's
   // cache (A-Frame turns it on), so it is downloaded once.
@@ -68,7 +68,7 @@ export function buildScene({ container, mode, models, moods, era = 0, mood, targ
       'mindar-image',
       `imageTargetSrc: ${targetUrl}; autoStart: false; uiLoading: no; uiScanning: no; uiError: no`,
     );
-    const content = buildContent({ showTicket: false });
+    const content = buildContent({ showTicket: false, scenery });
     // MindAR's target lies in the XY plane facing the camera; tip our Y-up content onto it.
     content.setAttribute('rotation', '90 0 0');
     scene.append(
@@ -79,7 +79,7 @@ export function buildScene({ container, mode, models, moods, era = 0, mood, targ
     );
   } else {
     scene.setAttribute('background', 'color: #0f1420');
-    const content = buildContent({ showTicket: true });
+    const content = buildContent({ showTicket: true, scenery });
     content.setAttribute('drag-orbit', 'yaw: -25; tilt: 0');
     scene.append(
       assets,

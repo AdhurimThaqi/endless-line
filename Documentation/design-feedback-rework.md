@@ -105,7 +105,13 @@ commit `3fd6321`) and remove the coupled train.
 - **Close:** ✕, Escape key, or the back gesture (one `history` entry) → back to the track with the
   train driving where it was.
 
-### 5.4 Track decoration (new component `track-scenery`, built in code)
+### 5.4 Track decoration (new component `track-scenery`)
+
+> **Changed 24.11.2026:** first built in code as described below, then replaced by a diorama
+> Adhurim modelled in Blender (option B under Track decoration): `src/assets/scenery/scenery.glb`,
+> prepared by `npm run scenery`. Its size (≈ 310 KB, ≈ 11k triangles) stays within the budget
+> below, and `era-mood` patches its materials like the trains'. The code-built version
+> (`src/scenery/`) was removed. See design-spec.md, "Scenery".
 - **Trees:** low-poly conifers (cone crown + trunk), one `InstancedMesh`, ≈ 60–120 instances, size
   varied ±30 %. Placed by a seeded scatter (same layout every load) inside both lobes and in the
   card margins, with a minimum clearance from the track centre line so they never touch the train
