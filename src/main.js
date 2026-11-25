@@ -25,8 +25,9 @@ import {
   showXr,
 } from './ui/screens.js';
 
-// Placeholder target (MindAR's example card) until the ticket card's ticket.mind exists.
-const TARGET = 'targets/placeholder.mind';
+// The printed ticket card (the area inside the dashed line on "Endless Line - A4.pdf").
+// ticket.png is the source image; ticket.mind was compiled from it with MindAR 1.2.5.
+const TARGET = 'targets/ticket.mind';
 const MODELS = eras.map((era) => assetUrl(era.model));
 const MOODS = eras.map((era) => era.mood.saturation);
 const SCENERY = assetUrl('scenery/scenery.glb');

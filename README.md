@@ -185,3 +185,9 @@ tests/
 - Phone test of the tracking (discussion.md §1.7.2) and MindAR filter values (device-testing.md).
 - Share preview image (`og:image`) – can now use the live URL.
 - F4: phone test of the timeline; era light colours in `content.js` are first guesses. The fog tint from the design spec was left out because fog behaves unpredictably at AR scale.
+
+# While testing what i should look for:
+- how big the island looks on the ticket;
+- whether the train is easy to see and tap;
+- whether tracking holds steady (once it's set up);
+- anything on the page you'd add or remove.
