@@ -14,6 +14,7 @@ import { createInfoCard } from './ui/info-card.js';
 import { createInspectView } from './inspect/inspect-view.js';
 import { isTap } from './inspect/view-limits.js';
 import { createTimeline } from './ui/timeline.js';
+import { createTrackingHint } from './ui/tracking-hint.js';
 import {
   MESSAGES,
   setProgress,
@@ -36,6 +37,7 @@ let scene = null;
 
 const state = createEraState(eras.length);
 const timeline = createTimeline({ eras, state });
+const trackingHint = createTrackingHint({ show: showHint });
 const card = createInfoCard({ eras, state, sourceUrl, onLookCloser: () => inspect.open() });
 const inspect = createInspectView({
   getScene: () => scene,
@@ -163,6 +165,8 @@ function startAr() {
   // Don't compete with the camera start-up: preload once the ticket has been found.
   const target = scene.querySelector('[mindar-image-target]');
   target?.addEventListener('targetFound', preloadOtherTrains, { once: true });
+  target?.addEventListener('targetFound', () => trackingHint.found());
+  target?.addEventListener('targetLost', () => trackingHint.lost());
   scene.addEventListener('arError', () => {
     showMessage({
       ...MESSAGES.cameraBlocked,
@@ -172,11 +176,12 @@ function startAr() {
       ],
     });
   }, { once: true });
-  scene.addEventListener('arReady', () => showHint('Point your camera at the ticket'), { once: true });
+  scene.addEventListener('arReady', () => trackingHint.ready(), { once: true });
   scene.systems['mindar-image-system'].start();
 }
 
 async function openFallback() {
+  trackingHint.stop();
   if (scene?.dataset.mode !== 'fallback') {
     showStart();
     try {
