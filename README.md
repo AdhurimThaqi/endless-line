@@ -176,6 +176,7 @@ tests/
 | [Feedback rework](Documentation/design-feedback-rework.md) | One train per era, info card, inspect mode, track scenery (24.11.2026) |
 | [Technology discussion](Documentation/discussion.md) | Why MindAR and not 8th Wall, with sources and test results (since 04.11.2026) |
 | [Device test log](Documentation/device-testing.md) | Manual checks on iPhone and Android |
+| [Problems and fixes](Documentation/problems-and-fixes.md) | What went wrong when testing with the printed ticket, why, and how it was fixed (since 25.11.2026) |
 | [Spikes](spikes/README.md) | How to run the MindAR tracking test on a phone |
 
 ## Open points

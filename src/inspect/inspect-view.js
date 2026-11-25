@@ -6,6 +6,9 @@
 // instant). One history entry, so the back gesture closes it.
 
 import { INSPECT, clampPitch, clampZoom, fitDistance, pinchZoom } from './view-limits.js';
+import { introPose, spinStep } from './showcase-motion.js';
+
+const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
 const DEG = Math.PI / 180;
 const DRAG_SPEED = 0.4; // degrees per pixel
@@ -30,11 +33,34 @@ export function createInspectView({ getScene, getModel, eraOf, eras, beforeBack 
   let ignorePop = false;
   const pointers = new Map(); // pointerId → { x, y }
   let pinch = null; // { distance, zoom } at the start of a two-finger gesture
+  // Fly-in and turntable (showcase-motion.js); `intro` is added on top of `view`.
+  const motion = { raf: 0, openedAt: 0, lastFrame: 0, lastInput: -Infinity, intro: { yaw: 0, scale: 1, done: true } };
 
   function apply() {
     if (!rig) return;
-    rig.pivot.rotation.set(view.pitch * DEG, view.yaw * DEG, 0, 'XYZ');
-    rig.pivot.scale.setScalar(rig.baseScale * view.zoom);
+    rig.pivot.rotation.set(view.pitch * DEG, (view.yaw + motion.intro.yaw) * DEG, 0, 'XYZ');
+    rig.pivot.scale.setScalar(rig.baseScale * view.zoom * motion.intro.scale);
+  }
+
+  function tick(now) {
+    if (!rig) return;
+    const reduced = reducedMotion();
+    motion.intro = introPose(now - motion.openedAt, reduced);
+    if (motion.intro.done) view.yaw += spinStep(now - motion.lastFrame, now - motion.lastInput, reduced);
+    motion.lastFrame = now;
+    apply();
+    motion.raf = requestAnimationFrame(tick);
+  }
+
+  function startMotion() {
+    const now = performance.now();
+    Object.assign(motion, { openedAt: now, lastFrame: now, lastInput: -Infinity, intro: introPose(0, reducedMotion()) });
+    motion.raf = requestAnimationFrame(tick);
+  }
+
+  /** A drag, pinch or wheel: the turntable pauses for a moment. */
+  function touched() {
+    motion.lastInput = performance.now();
   }
 
   function build(scene, model) {
@@ -123,6 +149,7 @@ export function createInspectView({ getScene, getModel, eraOf, eras, beforeBack 
 
     // Side view, slightly from above: the classic locomotive portrait.
     Object.assign(view, { yaw: -90, pitch: 12, zoom: 1 });
+    startMotion();
     apply();
 
     showHeader();
@@ -136,6 +163,8 @@ export function createInspectView({ getScene, getModel, eraOf, eras, beforeBack 
 
   function teardown() {
     if (!rig) return false;
+    cancelAnimationFrame(motion.raf);
+    motion.intro = { yaw: 0, scale: 1, done: true };
     const { scene, content, system, holder, backdrop } = rig;
     holder.parent?.remove(holder);
     backdrop.geometry.dispose();
@@ -179,6 +208,7 @@ export function createInspectView({ getScene, getModel, eraOf, eras, beforeBack 
   // Gestures on the layer: one finger turns, two fingers pinch, the mouse wheel zooms.
   root.addEventListener('pointerdown', (event) => {
     if (event.target.closest('button')) return;
+    touched();
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     root.setPointerCapture?.(event.pointerId);
     if (pointers.size === 2) pinch = { distance: spread(), zoom: view.zoom };
@@ -188,6 +218,7 @@ export function createInspectView({ getScene, getModel, eraOf, eras, beforeBack 
     if (!last) return;
     const point = { x: event.clientX, y: event.clientY };
     pointers.set(event.pointerId, point);
+    touched();
     if (pointers.size >= 2 && pinch) {
       view.zoom = pinchZoom(pinch.zoom, pinch.distance, spread());
     } else if (pointers.size === 1) {
@@ -206,6 +237,7 @@ export function createInspectView({ getScene, getModel, eraOf, eras, beforeBack 
     'wheel',
     (event) => {
       event.preventDefault();
+      touched();
       view.zoom = clampZoom(view.zoom * (event.deltaY < 0 ? WHEEL_STEP : 1 / WHEEL_STEP));
       apply();
     },

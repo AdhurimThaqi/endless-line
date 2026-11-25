@@ -15,6 +15,8 @@ import { createInspectView } from './inspect/inspect-view.js';
 import { isTap } from './inspect/view-limits.js';
 import { createTimeline } from './ui/timeline.js';
 import { createTrackingHint } from './ui/tracking-hint.js';
+import { readTrackingFilter } from './tracking-filter.js';
+import { watchCameraShape } from './ar/camera-shape.js';
 import {
   MESSAGES,
   setProgress,
@@ -34,6 +36,7 @@ const MOODS = eras.map((era) => era.mood.saturation);
 const SCENERY = assetUrl('scenery/scenery.glb');
 const container = document.getElementById('xr');
 let scene = null;
+let cameraShape = null; // AR only: restarts MindAR when the phone is turned
 
 const state = createEraState(eras.length);
 const timeline = createTimeline({ eras, state });
@@ -60,6 +63,7 @@ inspect.onOpen(() => {
 inspect.onClose(() => {
   hud.classList.remove('is-inspecting');
   if (scene) timeline.show();
+  cameraShape?.check(); // the phone may have been turned while inspecting
 });
 document.getElementById('inspect-info').addEventListener('click', () => card.open());
 
@@ -151,6 +155,7 @@ async function prepare(mode) {
     era: state.index, // the current era loads before Start; the others are preloaded later
     mood: eras[state.index].mood,
     targetUrl: mode === 'ar' ? assetUrl(TARGET) : undefined,
+    trackingFilter: readTrackingFilter(location.search),
     onProgress: (fraction) => setProgress('train', fraction),
   });
   watchTrain(scene);
@@ -176,7 +181,23 @@ function startAr() {
       ],
     });
   }, { once: true });
-  scene.addEventListener('arReady', () => trackingHint.ready(), { once: true });
+  scene.addEventListener('arReady', () => {
+    // Also after a restart: the old tracker's last frame can mark the ticket found after
+    // stop(), and MindAR only emits targetFound on a change, so start from "not found".
+    // arReady comes just before the new tracker processes its first frame.
+    if (target) target.object3D.visible = false;
+    trackingHint.ready();
+  });
+  cameraShape = watchCameraShape({
+    scene,
+    canRestart: () => !inspect.isOpen, // inspect holds MindAR paused; checked again on close
+    onRestart: () => {
+      trackingHint.stop();
+      showHint('Starting camera…');
+      // Hide the island until the new tracker finds the ticket (MindAR then emits targetFound).
+      if (target) target.object3D.visible = false;
+    },
+  });
   scene.systems['mindar-image-system'].start();
 }
 

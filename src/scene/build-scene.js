@@ -36,7 +36,7 @@ function buildContent({ showTicket, scenery }) {
  *   era: current era; its train is the one loaded first.
  * @returns {Promise<HTMLElement>} the <a-scene>
  */
-export function buildScene({ container, mode, models, moods, scenery, era = 0, mood, targetUrl, onProgress = () => {} }) {
+export function buildScene({ container, mode, models, moods, scenery, era = 0, mood, targetUrl, trackingFilter = '', onProgress = () => {} }) {
   const trainUrl = models[era];
   // Only for the loading bar's progress events. era-train reads the same file from three.js's
   // cache (A-Frame turns it on), so it is downloaded once.
@@ -66,7 +66,9 @@ export function buildScene({ container, mode, models, moods, scenery, era = 0, m
   if (mode === 'ar') {
     scene.setAttribute(
       'mindar-image',
-      `imageTargetSrc: ${targetUrl}; autoStart: false; uiLoading: no; uiScanning: no; uiError: no`,
+      [`imageTargetSrc: ${targetUrl}; autoStart: false; uiLoading: no; uiScanning: no; uiError: no`, trackingFilter]
+        .filter(Boolean)
+        .join('; '),
     );
     const content = buildContent({ showTicket: false, scenery });
     // MindAR's target lies in the XY plane facing the camera; tip our Y-up content onto it.
