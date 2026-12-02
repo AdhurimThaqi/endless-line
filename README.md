@@ -66,6 +66,9 @@ Legend: ✅ done · 🟡 in progress · ⏳ not started
 | 17.11.2026 | **Coupled train** ([design](Documentation/design-coupled-train.md)): each era's locomotive couples in front instead of replacing the last, each keeps its own era colour, year labels above, steam smoke from the 1902 engine |
 | 24.11.2026 | **After the first feedback** ([design](Documentation/design-feedback-rework.md)): back to one train per era; trees, hills and mountains around the track; Info button with a card per train; inspect mode (tap the train to turn and zoom it) |
 | 24.11.2026 | **Modelled scenery:** the code-built trees and mountains replaced by a low-poly island modelled in Blender (lake, chalets, pines, flowers) |
+| 25.11.2026 | **First test with the printed ticket:** real tracking target, steadier tracking, "Ticket lost" hint, works in both orientations, inspect animation ([problems and fixes](Documentation/problems-and-fixes.md)) |
+| 02.12.2026 | **After the second feedback:** smaller train so it runs naturally through the curves; the island changes with the era (chalets, trees, gardens, overhead line from 1919); 1902 in black and white |
+| 02.12.2026 | **Inspect mode transitions:** tapping the train flies it off the track onto a turntable with a piece of track, in front of a studio backdrop in the era's colours; closing flies it back to its place on the track |
 
 ### What comes next
 

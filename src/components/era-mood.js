@@ -1,5 +1,6 @@
 // era-mood (on <a-scene>): the colour mood of the current era (F4).
-//   saturation – sepia (low) → full colour (1), applied to every material in the scene
+//   saturation – old photo (0) → full colour (1), applied to every material in the scene
+//   tone       – the old photo's tint: black and white (0) → sepia (1)
 //   light      – colour of the main light (warm for old eras, neutral today)
 // Changes ease over `duration` ms, in step with the train swap.
 
@@ -12,13 +13,14 @@ export function registerEraMood(AFRAME) {
   AFRAME.registerComponent('era-mood', {
     schema: {
       saturation: { default: 1 },
+      tone: { default: 1 },
       light: { type: 'color', default: '#ffffff' },
       lights: { default: '[data-mood-light]' },
       duration: { default: 550 },
     },
 
     init() {
-      this.uniform = { value: this.data.saturation };
+      this.uniforms = { saturation: { value: this.data.saturation }, tone: { value: this.data.tone } };
       this.lightColor = new THREE.Color(this.data.light);
       this.from = null;
       this.patchAll = this.patchAll.bind(this);
@@ -37,13 +39,14 @@ export function registerEraMood(AFRAME) {
         this.applyLights(this.lightColor);
         return; // first update: the values from init are already in place
       }
-      this.from = { saturation: this.uniform.value, light: this.lightColor.clone(), elapsed: 0 };
+      const { saturation, tone } = this.uniforms;
+      this.from = { saturation: saturation.value, tone: tone.value, light: this.lightColor.clone(), elapsed: 0 };
     },
 
     patchAll() {
       this.el.object3D.traverse((node) => {
         if (!node.material) return;
-        for (const material of [].concat(node.material)) patchMaterial(material, this.uniform);
+        for (const material of [].concat(node.material)) patchMaterial(material, this.uniforms);
       });
       if (!this.from) this.applyLights(this.lightColor); // lights may not have existed at init
     },
@@ -57,11 +60,12 @@ export function registerEraMood(AFRAME) {
 
     tick(time, delta) {
       if (!this.from) return;
-      const { saturation, light, duration } = this.data;
+      const { saturation, tone, light, duration } = this.data;
       this.from.elapsed += delta;
       const t = Math.min(1, this.from.elapsed / duration);
       const eased = t * t * (3 - 2 * t);
-      this.uniform.value = this.from.saturation + (saturation - this.from.saturation) * eased;
+      this.uniforms.saturation.value = this.from.saturation + (saturation - this.from.saturation) * eased;
+      this.uniforms.tone.value = this.from.tone + (tone - this.from.tone) * eased;
       this.lightColor.copy(this.from.light).lerp(new THREE.Color(light), eased);
       this.applyLights(this.lightColor);
       if (t === 1) this.from = null;

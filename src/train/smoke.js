@@ -5,10 +5,13 @@ import { PUFF_LIFE, puffState } from './puff.js';
 
 const GREY = [0xeb / 255, 0xe6 / 255, 0xdc / 255]; // warm light grey
 
-/** Smoke colour for the engine's colour saturation (sepia at 0, grey at 1), like mood-shader. */
-export function smokeColor(saturation) {
+/**
+ * Smoke colour for the engine's era mood, like mood-shader: saturation 0 → the grey value,
+ * tinted sepia by `tone` (0 = black and white, 1 = sepia); saturation 1 → the warm grey.
+ */
+export function smokeColor(saturation, tone = 1) {
   const grey = 0.2126 * GREY[0] + 0.7152 * GREY[1] + 0.0722 * GREY[2];
-  const sepia = [grey * 1.07, grey * 0.9, grey * 0.68];
+  const sepia = [1.07, 0.9, 0.68].map((t) => grey * (1 + (t - 1) * tone));
   return GREY.map((c, i) => sepia[i] + (c - sepia[i]) * saturation);
 }
 
@@ -33,13 +36,14 @@ function puffTexture(THREE) {
 
 /**
  * @param {typeof import('three')} THREE
- * @param {{ saturation: number, count?: number }} options
+ * @param {{ saturation: number, tone?: number, size?: number, count?: number }} options
+ *   size: multiplies the puffs' size and travel (1 = made for a train at scale 0.2)
  */
-export function createSmoke(THREE, { saturation, count = 24 }) {
+export function createSmoke(THREE, { saturation, tone = 1, size = 1, count = 24 }) {
   const object3D = new THREE.Group();
   object3D.name = 'steam-smoke';
   const texture = puffTexture(THREE);
-  const color = new THREE.Color().fromArray(smokeColor(saturation));
+  const color = new THREE.Color().fromArray(smokeColor(saturation, tone));
   const up = new THREE.Vector3(0, 1, 0);
 
   const puffs = Array.from({ length: count }, () => {
@@ -93,8 +97,8 @@ export function createSmoke(THREE, { saturation, count = 24 }) {
         }
         const { sprite } = puff;
         sprite.visible = true;
-        sprite.position.copy(puff.origin).addScaledVector(up, state.rise).addScaledVector(puff.back, state.drift);
-        sprite.scale.setScalar(state.width);
+        sprite.position.copy(puff.origin).addScaledVector(up, state.rise * size).addScaledVector(puff.back, state.drift * size);
+        sprite.scale.setScalar(state.width * size);
         sprite.material.opacity = state.opacity;
         sprite.material.rotation += puff.spin * Math.min(dt, 0.1);
       }

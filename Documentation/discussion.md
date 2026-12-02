@@ -176,3 +176,8 @@ Limits of this test: a rendered video has no motion blur, noise, autofocus or gl
 - Having a cta button which shows the card info for each train and some learning information 
 - Add interactions to it. Example you can click on the train and the train will spawn in a new layer you can zoom in, rotate the train and kind of check each train seperately what is made of how it looks and kind of experince it.
 - The infinit road is questionable so we need to make the illusion that the train is moving maybe 
+
+
+# Second feedback with the professor 
+- We want to change a bit the environment like for example when the train changes also the trees, houses, etc are changed added new mountains and so on like thing of changing something when the train changes. Something also like in black and white.
+- Need to be careful with shiny image targets, its still the issue of size. The professor doesnt like the infinite rails cause it looks unnatural when the train goes to the curves area. Maybe increasing the size will help i dont know

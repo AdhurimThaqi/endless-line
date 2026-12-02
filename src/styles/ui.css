@@ -728,3 +728,61 @@ body.is-xr {
 .hud.is-inspecting .hud-legal {
   display: none;
 }
+
+/* Inspect transitions: the header drops in and the hint rises once the train has landed
+   (src/inspect/showcase-motion.js times the flight); both fade out while it flies back.
+   The hint steps back after a few seconds. */
+.inspect:not([hidden]) .inspect-head {
+  animation: inspect-drop 420ms 380ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.inspect:not([hidden]) .inspect-hint {
+  animation:
+    inspect-rise 420ms 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both,
+    inspect-hint-rest 800ms 5s ease forwards;
+}
+
+.inspect.is-leaving {
+  pointer-events: none;
+}
+
+.inspect.is-leaving .inspect-head,
+.inspect.is-leaving .inspect-hint {
+  animation: inspect-leave 200ms ease forwards;
+}
+
+@keyframes inspect-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-16px);
+  }
+}
+
+@keyframes inspect-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+@keyframes inspect-hint-rest {
+  to {
+    opacity: 0.45;
+  }
+}
+
+@keyframes inspect-leave {
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inspect:not([hidden]) .inspect-head,
+  .inspect:not([hidden]) .inspect-hint,
+  .inspect.is-leaving .inspect-head,
+  .inspect.is-leaving .inspect-hint {
+    animation: none;
+  }
+}

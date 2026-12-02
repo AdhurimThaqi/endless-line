@@ -9,7 +9,8 @@
 //   so there is never zero or two trains.
 // - Steam smoke from the chimney while the 1902 engine is on the track.
 //
-// - An invisible hit box (`hitBox`, 1.4 × the model's bounds) makes the moving train easy to tap.
+// - An invisible hit box (`hitBox`, 1.4 × the model's bounds, more for a small train) makes the
+//   moving train easy to tap.
 //
 // Events: 'model-loaded' (bubbles; every model that enters the scene, for era-mood and the
 // loader), 'model-error' if the first train can't load, and, not bubbling, 'era-loading'
@@ -20,10 +21,10 @@ import { CHIMNEY_FALLBACK, findChimneyTop } from '../train/chimney.js';
 import { createSmoke } from '../train/smoke.js';
 import { findWheels } from '../train/wheels.js';
 import { placeOnCurve } from '../track/placement.js';
+import { DEFAULT_TRAIN_SCALE } from '../train-scale.js';
 
 const OUT_MS = 220;
 const IN_MS = 330;
-const SCALE = 0.2; // every model is 1.0 long, shown at scale 0.2
 const STEAM = 0; // era with smoke
 
 export function registerEraTrain(AFRAME) {
@@ -39,6 +40,8 @@ export function registerEraTrain(AFRAME) {
       start: { default: 0.5 }, // start position, share of the loop (ground branch)
       bogies: { default: 0.3 }, // bogie pivots at ±this, model units
       moods: { type: 'array' }, // colour saturation per era (only for the smoke colour)
+      tones: { type: 'array' }, // sepia tone per era (only for the smoke colour)
+      scale: { default: DEFAULT_TRAIN_SCALE }, // every model is 1.0 long (src/train-scale.js)
     },
 
     init() {
@@ -47,7 +50,7 @@ export function registerEraTrain(AFRAME) {
       this.loaded = new Map(); // era → THREE.Object3D
       this.group = new THREE.Group(); // moves along the track; holds the model
       this.group.name = 'train';
-      this.group.scale.setScalar(SCALE);
+      this.group.scale.setScalar(this.data.scale);
       this.el.object3D.add(this.group);
       this.model = null; // model on the track
       this.current = null; // its era
@@ -83,6 +86,10 @@ export function registerEraTrain(AFRAME) {
 
     curve() {
       return this.data.track?.components['infinity-track']?.curve ?? null;
+    },
+
+    railTop() {
+      return this.data.track?.components['infinity-track']?.railTop;
     },
 
     /** The model on the track now, or null while there is none. */
@@ -156,12 +163,16 @@ export function registerEraTrain(AFRAME) {
       this.el.emit('era-shown', { index }, false);
     },
 
-    /** Sizes the hit box to 1.4 × the model's bounds (model space, before it is shrunk for a swap). */
+    /**
+     * Sizes the hit box to 1.4 × the model's bounds (model space, before it is shrunk for a swap).
+     * A train smaller than scale 0.2 keeps the hit box of one at 0.2, so it stays as easy to tap.
+     */
     fitHitBox(model) {
       model.scale.setScalar(1);
       model.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(model);
-      const size = box.getSize(new THREE.Vector3()).multiplyScalar(1.4);
+      const grow = 1.4 * Math.max(1, 0.2 / this.data.scale);
+      const size = box.getSize(new THREE.Vector3()).multiplyScalar(grow);
       this.hitBox.scale.set(Math.max(size.x, 0.01), Math.max(size.y, 0.01), Math.max(size.z, 0.01));
       box.getCenter(this.hitBox.position);
     },
@@ -200,11 +211,15 @@ export function registerEraTrain(AFRAME) {
       const chimney = top ?? new THREE.Vector3(x, y, z);
       // Two puffs per quarter turn of the biggest wheel: a real engine's four exhaust beats per
       // turn, doubled so the plume reads as one soft trail at this small scale.
-      const wheel = Math.max(0.05, ...this.wheels.map((w) => w.radius)) * SCALE;
+      const wheel = Math.max(0.05, ...this.wheels.map((w) => w.radius)) * this.data.scale;
       this.puffEvery = (Math.PI * wheel) / 4;
       this.untilPuff = 0;
       if (!this.smoke) {
-        this.smoke = createSmoke(THREE, { saturation: Number(this.data.moods[STEAM] ?? 1) });
+        this.smoke = createSmoke(THREE, {
+          saturation: Number(this.data.moods[STEAM] ?? 1),
+          tone: Number(this.data.tones[STEAM] ?? 1),
+          size: this.data.scale / 0.2, // the puffs were sized for a train at scale 0.2
+        });
         this.el.object3D.add(this.smoke.object3D);
       }
       return chimney;
@@ -244,14 +259,14 @@ export function registerEraTrain(AFRAME) {
       this.s += moved;
       this.u = (this.s / curve.length) % 1;
 
-      const reach = (this.data.bogies * SCALE) / curve.length;
-      const { position, forward, side, up } = placeOnCurve(curve, this.u, reach);
+      const reach = (this.data.bogies * this.data.scale) / curve.length;
+      const { position, forward, side, up } = placeOnCurve(curve, this.u, reach, this.railTop());
       const [x, y, z] = this.basis;
       this.matrix.makeBasis(x.fromArray(side), y.fromArray(up), z.fromArray(forward));
       this.group.quaternion.setFromRotationMatrix(this.matrix);
       this.group.position.fromArray(position);
 
-      const modelStep = moved / SCALE;
+      const modelStep = moved / this.data.scale;
       for (const { node, radius } of this.wheels) node.rotation.x += modelStep / radius;
       this.updateSmoke(moved, dt);
     },

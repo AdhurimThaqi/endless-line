@@ -4,6 +4,36 @@ What went wrong while testing with the printed ticket, why, and how it was fixed
 
 ---
 
+## 02.12.2026 · Second feedback: the train looked unnatural in the curves, the island never changed
+
+**Problem 1:** The professor found the endless track unnatural: in the curves, the train swings round like a toy.
+
+**Cause:** Measured: the ∞'s tightest curve has a radius of **0.17** ticket widths, but the train was **0.20** long (scale 0.2), so the curve was tighter than the train was long. On a real railway the radius is hundreds of locomotive lengths. The train was also more than twice as tall as the chalets (0.07 vs 0.03).
+
+Printing the ticket bigger does **not** change this: the whole scene is sized from the ticket, so the track, train and island grow together and the ratio stays the same. A bigger print helps the tracking, not the look. Wider loops were checked too: at 0.45 instead of 0.4 the track would run through 31 of the Blender island's trees, bushes and flowers, so the track shape stays.
+
+**Fix:** The train is smaller: scale **0.12** (`src/train-scale.js`). The curve radius is now ≈ 1.4 train lengths, and the train is about as tall as a chalet. The rails, sleepers and ballast are sized from the same value (`trackSize()` in `src/track/track-geometry.js`), so the wheels stay on the rails, and the tap area stays as big as before. For comparing on a phone: `?trainScale=0.15` (allowed 0.06–0.25).
+
+**Problem 2:** "When the train changes, the trees, houses … should change too. Something in black and white."
+
+**Fix:** The island changes with the era, without a new Blender model: the code shows, hides and grows the named objects (`src/scenery/era-scenery.js`, `src/components/track-scenery.js`). They grow out of the ground or sink into it one after another.
+
+| Era | Island | Colour |
+|---|---|---|
+| 1902 | Forest, one chalet, no gardens | **black and white** |
+| 1919 | Second chalet; **overhead line** (masts and wire) along the track, since the Krokodil was electric | sepia |
+| 1964 | Third chalet, first trees cleared, gardens | colour fades in |
+| 1992 | All four chalets, more trees gone | almost full colour |
+| 2019 | Full village | full colour |
+
+The overhead line is built in code (`src/track/catenary.js`): masts on the outside of the loops, none near the crossing, never through a chalet (trees and bushes in the way are cleared from 1919). Black and white is a second value in the colour mood (`tone` in `src/content.js`: 0 = black and white, 1 = sepia).
+
+**Checked:** unit tests (`tests/unit/era-scenery.test.js`, `tests/unit/train-scale.test.js`), a browser test (1902: 1 chalet, no line, black and white → 1992: 4 chalets, line up) and screenshots of every era.
+
+**Still open from this feedback:** shiny targets. Print the ticket on **matte** paper, not laminated: light reflections wipe out the tracking points. Reprint together with the new ticket artwork (see the next entry), ideally A5 or bigger.
+
+---
+
 ## 25.11.2026 · The island disappears when leaning in close
 
 **Problem:** Moving the phone closer to look at the train, or around the island, quickly loses the ticket and the island disappears. A friend's 8th Wall project keeps the scene in place.

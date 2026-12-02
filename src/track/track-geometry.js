@@ -1,7 +1,8 @@
 // Builds the 3D track along an infinity curve: ballast and grass embankments on the ground,
 // a stone arch viaduct (deck, arches, piers) where it climbs over itself, sleepers and rails.
-// All sizes are in ticket units (ticket width = 1) and match the trains at scale 0.2:
-// the models' wheelsets put the rails 0.084 apart → 0.0168 here.
+// All sizes are in ticket units (ticket width = 1). TRACK_SIZE matches the trains at scale 0.2
+// (the models' wheelsets put the rails 0.084 apart → 0.0168 here); buildTrack's `scale` sizes
+// the cross-section for another train scale (train scale / 0.2), see src/train-scale.js.
 
 export const TRACK_SIZE = {
   gauge: 0.0168, // rail centre to rail centre
@@ -25,10 +26,26 @@ export const TRACK_SIZE = {
   archGap: 0.006, // stone between the arch's crown and the deck
   clearance: 0.09, // lowest arch height over the lower rails' surroundings (tallest train + margin)
 };
-const S = TRACK_SIZE;
+// Sizes that stay the same whatever the train's size: a slope ratio, the height where the
+// viaduct starts (the bridge's height doesn't change) and the distance between piers.
+const FIXED = new Set(['grassSlope', 'viaductFrom', 'pierSpacing']);
+
+/** TRACK_SIZE for trains `scale` times the reference size. */
+export function trackSize(scale = 1) {
+  return Object.fromEntries(Object.entries(TRACK_SIZE).map(([k, v]) => [k, FIXED.has(k) ? v : v * scale]));
+}
 
 /** Height of the rail top above the ground when the track lies on the ground. */
-export const RAIL_TOP = S.ballastDepth + S.sleeperHeight + S.railHeight;
+export function railTop(scale = 1) {
+  const s = trackSize(scale);
+  return s.ballastDepth + s.sleeperHeight + s.railHeight;
+}
+export const RAIL_TOP = railTop(1);
+
+// Set by buildTrack for the track being built (the helpers below read them).
+let S = TRACK_SIZE;
+let RAIL = RAIL_TOP;
+let TRAIN_HALF_WIDTH = 0.03;
 
 const COLORS = {
   grass: '#728f4c',
@@ -46,7 +63,7 @@ const SEGMENTS_PER_UNIT = 350; // rings per unit of track length: under 1° of t
 /** Frame at u, lifted so `point` is the rail top. */
 function frame(curve, u) {
   const f = curve.frameAt(u);
-  f.point = [f.point[0], f.point[1] + RAIL_TOP, f.point[2]];
+  f.point = [f.point[0], f.point[1] + RAIL, f.point[2]];
   return f;
 }
 
@@ -193,7 +210,7 @@ const RAIL_EDGES = [
 /** u (either side of the upper crossing at u = 0) where the track comes down off the viaduct. */
 function viaductEnd(curve) {
   for (let u = 0; u < 0.5; u += 0.0005) {
-    const formation = curve.pointAt(u)[1] + RAIL_TOP - S.railHeight - S.sleeperHeight - S.ballastDepth;
+    const formation = curve.pointAt(u)[1] + RAIL - S.railHeight - S.sleeperHeight - S.ballastDepth;
     if (formation < S.viaductFrom) return u;
   }
   return 0;
@@ -282,7 +299,7 @@ function archProfile(curve, supports) {
     let rise = Math.min(length * 0.42, crown - 0.004);
     // The span over the lower track (u = 0 lies inside it) must clear the trains below.
     if (a < 0 && b > 0) {
-      const k = Math.min(0.95, (0.03 / (length / 2)) * 1.1); // train half-width as a share of the half-span
+      const k = Math.min(0.95, (TRAIN_HALF_WIDTH / (length / 2)) * 1.1); // train half-width as a share of the half-span
       const drop = 1 - Math.sqrt(1 - k * k);
       rise = Math.min(rise, (crown - S.clearance) / drop);
     }
@@ -319,7 +336,10 @@ const ARCH_EDGES = [
  * The whole track as a THREE.Group. Materials are exposed on group.userData.materials
  * so the era colour mood (F4) can tint them.
  */
-export function buildTrack(THREE, curve) {
+export function buildTrack(THREE, curve, { scale = 1 } = {}) {
+  S = trackSize(scale);
+  RAIL = railTop(scale);
+  TRAIN_HALF_WIDTH = 0.03 * scale;
   const materials = {
     structure: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }),
     rail: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.5, side: THREE.DoubleSide }),

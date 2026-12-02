@@ -16,6 +16,7 @@ import { isTap } from './inspect/view-limits.js';
 import { createTimeline } from './ui/timeline.js';
 import { createTrackingHint } from './ui/tracking-hint.js';
 import { readTrackingFilter } from './tracking-filter.js';
+import { readTrainScale } from './train-scale.js';
 import { watchCameraShape } from './ar/camera-shape.js';
 import {
   MESSAGES,
@@ -33,6 +34,7 @@ import {
 const TARGET = 'targets/ticket.mind';
 const MODELS = eras.map((era) => assetUrl(era.model));
 const MOODS = eras.map((era) => era.mood.saturation);
+const TONES = eras.map((era) => era.mood.tone);
 const SCENERY = assetUrl('scenery/scenery.glb');
 const container = document.getElementById('xr');
 let scene = null;
@@ -107,11 +109,12 @@ function hitsTrain(s, event) {
   return raycaster.intersectObject(train.hitBox, false).length > 0;
 }
 
-// One era change → train + colour mood. (F5 adds the sound here.)
+// One era change → train, colour mood and island. (F5 adds the sound here.)
 state.onChange(({ index }) => {
   if (!scene) return;
-  const { saturation, light } = eras[index].mood;
-  scene.setAttribute('era-mood', { saturation, light });
+  const { saturation, tone, light } = eras[index].mood;
+  scene.setAttribute('era-mood', { saturation, tone, light });
+  scene.querySelector('#scenery')?.setAttribute('track-scenery', 'era', index);
   trainOf(scene)?.show(index).catch(() => {}); // failures are reported as 'era-error'
 });
 
@@ -151,11 +154,13 @@ async function prepare(mode) {
     mode,
     models: MODELS,
     moods: MOODS,
+    tones: TONES,
     scenery: SCENERY,
     era: state.index, // the current era loads before Start; the others are preloaded later
     mood: eras[state.index].mood,
     targetUrl: mode === 'ar' ? assetUrl(TARGET) : undefined,
     trackingFilter: readTrackingFilter(location.search),
+    trainScale: readTrainScale(location.search),
     onProgress: (fraction) => setProgress('train', fraction),
   });
   watchTrain(scene);

@@ -3,6 +3,8 @@
 //   ar       – MindAR image tracking, camera starts later via startAr()
 //   fallback – fixed camera, dark background, drag to orbit (no camera permission)
 
+import { DEFAULT_TRAIN_SCALE } from '../train-scale.js';
+
 function el(tag, attrs = {}, children = []) {
   const node = document.createElement(tag);
   for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
@@ -11,10 +13,10 @@ function el(tag, attrs = {}, children = []) {
 }
 
 /** The shared content (∞ track, scenery, train), built Y-up with the ticket lying in the XZ plane. */
-function buildContent({ showTicket, scenery }) {
+function buildContent({ showTicket, scenery, era, trainScale }) {
   const children = [
-    el('a-entity', { id: 'track', 'infinity-track': '' }),
-    el('a-entity', { id: 'scenery', 'track-scenery': `src: ${scenery}` }),
+    el('a-entity', { id: 'track', 'infinity-track': `trainScale: ${trainScale}` }),
+    el('a-entity', { id: 'scenery', 'track-scenery': `src: ${scenery}; era: ${era}; trainScale: ${trainScale}` }),
     // The train; era-train is set once the scene is attached (see buildScene).
     el('a-entity', { id: 'train', class: 'train' }),
   ];
@@ -30,13 +32,17 @@ function buildContent({ showTicket, scenery }) {
 
 /**
  * Creates the scene inside `container` and resolves once it and the first train have loaded.
- * @param {{ container: HTMLElement, mode: 'ar' | 'fallback', models: string[], moods: number[], scenery: string,
- *           era?: number, mood: { saturation: number, light: string }, targetUrl?: string,
+ * @param {{ container: HTMLElement, mode: 'ar' | 'fallback', models: string[], moods: number[], tones: number[],
+ *           scenery: string, era?: number, mood: { saturation: number, tone: number, light: string },
+ *           targetUrl?: string, trackingFilter?: string, trainScale?: number,
  *           onProgress?: (fraction: number | null) => void }} options
- *   era: current era; its train is the one loaded first.
+ *   era: current era; its train is the one loaded first, and the island is shown as in that era.
  * @returns {Promise<HTMLElement>} the <a-scene>
  */
-export function buildScene({ container, mode, models, moods, scenery, era = 0, mood, targetUrl, trackingFilter = '', onProgress = () => {} }) {
+export function buildScene({
+  container, mode, models, moods, tones = [], scenery, era = 0, mood, targetUrl, trackingFilter = '',
+  trainScale = DEFAULT_TRAIN_SCALE, onProgress = () => {},
+}) {
   const trainUrl = models[era];
   // Only for the loading bar's progress events. era-train reads the same file from three.js's
   // cache (A-Frame turns it on), so it is downloaded once.
@@ -60,7 +66,7 @@ export function buildScene({ container, mode, models, moods, scenery, era = 0, m
     'device-orientation-permission-ui': 'enabled: false',
     'loading-screen': 'enabled: false',
     'data-mode': mode,
-    'era-mood': `saturation: ${mood.saturation}; light: ${mood.light}`,
+    'era-mood': `saturation: ${mood.saturation}; tone: ${mood.tone ?? 1}; light: ${mood.light}`,
   });
 
   if (mode === 'ar') {
@@ -70,7 +76,7 @@ export function buildScene({ container, mode, models, moods, scenery, era = 0, m
         .filter(Boolean)
         .join('; '),
     );
-    const content = buildContent({ showTicket: false, scenery });
+    const content = buildContent({ showTicket: false, scenery, era, trainScale });
     // MindAR's target lies in the XY plane facing the camera; tip our Y-up content onto it.
     content.setAttribute('rotation', '90 0 0');
     scene.append(
@@ -81,7 +87,7 @@ export function buildScene({ container, mode, models, moods, scenery, era = 0, m
     );
   } else {
     scene.setAttribute('background', 'color: #0f1420');
-    const content = buildContent({ showTicket: true, scenery });
+    const content = buildContent({ showTicket: true, scenery, era, trainScale });
     content.setAttribute('drag-orbit', 'yaw: -25; tilt: 0');
     scene.append(
       assets,
@@ -113,7 +119,7 @@ export function buildScene({ container, mode, models, moods, scenery, era = 0, m
   });
 
   container.append(scene);
-  train.setAttribute('era-train', { models, moods, era });
+  train.setAttribute('era-train', { models, moods, tones, era, scale: trainScale });
   return Promise.all([sceneLoaded, trainLoaded]).then(() => scene);
 }
 

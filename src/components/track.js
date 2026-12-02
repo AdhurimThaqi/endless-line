@@ -2,16 +2,23 @@
 // The train itself is driven by era-train (src/components/era-train.js).
 
 import { createInfinityCurve } from '../track/infinity-curve.js';
-import { buildTrack } from '../track/track-geometry.js';
+import { buildTrack, railTop } from '../track/track-geometry.js';
+import { DEFAULT_TRAIN_SCALE, REFERENCE_TRAIN_SCALE } from '../train-scale.js';
 
 export function registerTrack(AFRAME) {
   if (AFRAME.components['infinity-track']) return;
   const { THREE } = AFRAME;
 
   AFRAME.registerComponent('infinity-track', {
+    schema: {
+      trainScale: { default: DEFAULT_TRAIN_SCALE }, // rails, sleepers and ballast are sized for it
+    },
+
     init() {
+      const scale = this.data.trainScale / REFERENCE_TRAIN_SCALE;
       this.curve = createInfinityCurve();
-      this.mesh = buildTrack(THREE, this.curve);
+      this.railTop = railTop(scale); // rail top over the centre line, for the train
+      this.mesh = buildTrack(THREE, this.curve, { scale });
       this.el.setObject3D('mesh', this.mesh);
     },
     remove() {

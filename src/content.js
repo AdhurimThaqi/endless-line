@@ -1,7 +1,8 @@
 // Era data and info card texts: the single source for both AR and 3D mode.
 // Names and years come from the proposal. Facts, top speeds and "built for" are
 // placeholders until Adhurim has checked them against SBB Historic / Wikipedia.
-// mood.saturation drives the colour mood: sepia (low) → full colour (1).
+// mood.saturation drives the colour mood: old photo (0) → full colour (1).
+// mood.tone is the old photo's tint: black and white (0) → sepia (1). 1902 is black and white.
 // mood.light is the main light's colour: warm lamp-light in the old eras, neutral today.
 
 export const eras = [
@@ -15,7 +16,7 @@ export const eras = [
     fact: 'Placeholder – fact by Adhurim.',
     model: 'trains/steam.glb',
     sound: 'sounds/steam.mp3',
-    mood: { saturation: 0.15, light: '#ffcf94' },
+    mood: { saturation: 0, tone: 0, light: '#ffcf94' },
   },
   {
     id: 'krokodil',
@@ -27,7 +28,7 @@ export const eras = [
     fact: 'Placeholder – fact by Adhurim.',
     model: 'trains/krokodil.glb',
     sound: 'sounds/early-electric.mp3',
-    mood: { saturation: 0.35, light: '#ffdcae' },
+    mood: { saturation: 0.2, tone: 1, light: '#ffdcae' },
   },
   {
     id: 're44ii',
@@ -39,7 +40,7 @@ export const eras = [
     fact: 'Placeholder – fact by Adhurim.',
     model: 'trains/re44ii.glb',
     sound: 'sounds/electric.mp3',
-    mood: { saturation: 0.6, light: '#ffeacc' },
+    mood: { saturation: 0.6, tone: 1, light: '#ffeacc' },
   },
   {
     id: 're460',
@@ -51,7 +52,7 @@ export const eras = [
     fact: 'Placeholder – fact by Adhurim.',
     model: 'trains/re460.glb',
     sound: 'sounds/modern.mp3',
-    mood: { saturation: 0.85, light: '#fff3e3' },
+    mood: { saturation: 0.85, tone: 1, light: '#fff3e3' },
   },
   {
     id: 'giruno',
@@ -63,7 +64,7 @@ export const eras = [
     fact: 'Placeholder – fact by Adhurim.',
     model: 'trains/giruno.glb',
     sound: 'sounds/modern-chime.mp3',
-    mood: { saturation: 1, light: '#ffffff' },
+    mood: { saturation: 1, tone: 1, light: '#ffffff' },
   },
 ];
 
