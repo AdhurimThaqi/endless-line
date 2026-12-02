@@ -15,4 +15,10 @@ describe('smokeColor', () => {
     expect(g).toBeGreaterThan(b);
     expect(r - b).toBeGreaterThan(0.2);
   });
+
+  it('is a neutral grey in black and white (tone 0)', () => {
+    const [r, g, b] = smokeColor(0, 0);
+    expect(r).toBeCloseTo(g, 6);
+    expect(g).toBeCloseTo(b, 6);
+  });
 });

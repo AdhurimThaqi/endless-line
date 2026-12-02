@@ -224,9 +224,25 @@ test.describe('F4 · timeline and one train per era', () => {
     await expect(page.locator('#era-name')).toHaveText('Re 4/4 II');
     await expect.poll(() => shows(page, 2), LOAD_TIMEOUT).toBe(true);
     await expect
-      .poll(() => page.evaluate(() => document.querySelector('a-scene').components['era-mood'].uniform.value))
+      .poll(() => page.evaluate(() => document.querySelector('a-scene').components['era-mood'].uniforms.saturation.value))
       .toBeCloseTo(0.6, 2);
     expect(await u()).not.toBe(before);
+  });
+
+  test('the island changes with the era: chalets, overhead line, black and white 1902', async ({ page }) => {
+    await page.goto('/');
+    await open3d(page);
+    const island = () =>
+      page.evaluate(() => {
+        const scenery = document.querySelector('#scenery').components['track-scenery'];
+        const mood = document.querySelector('a-scene').components['era-mood'].uniforms;
+        if (!scenery.model) return null;
+        const chalets = scenery.items.filter((i) => i.name.startsWith('chalet_') && i.object.visible).length;
+        return { chalets, line: scenery.catenary?.group.visible ?? null, tone: mood.tone.value, done: scenery.items.every((i) => i.value === i.target) };
+      });
+    await expect.poll(island, LOAD_TIMEOUT).toMatchObject({ chalets: 1, line: false, tone: 0 });
+    await slider(page).fill('3');
+    await expect.poll(island, LOAD_TIMEOUT).toMatchObject({ chalets: 4, line: true, tone: 1, done: true });
   });
 
   test('fast dragging ends on the last picked era, with exactly one train', async ({ page }) => {
@@ -584,6 +600,27 @@ test.describe('Inspect mode', () => {
     const u = () => page.evaluate(() => document.querySelector('#train').components['era-train'].u);
     const u0 = await u();
     await expect.poll(u).not.toBe(u0);
+  });
+
+  test('the train flies onto a turntable in front of a backdrop and back onto the track', async ({ page }) => {
+    await open3dDebug(page);
+    const stage = () =>
+      page.evaluate(() => {
+        const holder = document.querySelector('a-scene').camera.getObjectByName('inspect');
+        const model = document.querySelector('#train').components['era-train'].currentModel();
+        return {
+          staged: !!holder?.getObjectByName('inspect-podium') && !!holder?.getObjectByName('inspect-backdrop'),
+          onTrack: model.visible,
+          island: document.querySelector('#content').object3D.visible,
+        };
+      });
+    await tapTrain(page);
+    await expect(layer(page)).toBeVisible();
+    // Landed: turntable and backdrop up, the island covered, the train on the track replaced by the copy.
+    await expect.poll(stage).toEqual({ staged: true, onTrack: false, island: false });
+    await page.locator('#inspect-close').click();
+    await expect(layer(page)).toBeHidden();
+    await expect.poll(stage).toEqual({ staged: false, onTrack: true, island: true });
   });
 
   test('Escape and the browser back gesture close it', async ({ page }) => {
