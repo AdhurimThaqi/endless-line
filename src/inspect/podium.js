@@ -2,6 +2,13 @@
 // short piece of track (ballast, sleepers, rails) under the wheels. Model units: the trains are
 // 1.0 long along Z, the rails 0.084 apart (the same track as on the ticket, at scale 1).
 // It turns with the train.
+//
+// Treadmill (third feedback, the "illusion of movement" from the first): the sleepers scroll
+// backwards under the train while its wheels turn, so it looks like it's driving while it stays
+// on the turntable. Sleepers shrink away at the back end and grow in at the front.
+
+/** Model units per second: the train's speed on the track (0.075 ticket units/s at scale 0.12). */
+export const TREADMILL_SPEED = 0.6;
 
 const SIZE = {
   radius: 0.66,
@@ -28,10 +35,24 @@ const COLORS = {
   rail: '#a3abb3',
 };
 
+const clamp01 = (x) => Math.min(Math.max(x, 0), 1);
+
+/**
+ * Where sleeper `index` of `count` is after the train has travelled `travelled` (model units).
+ * The train faces +Z, so the sleepers move towards -Z and wrap round to the front.
+ * @returns {{ z: number, size: number }} size 0…1: shrinks to nothing at both ends of the track
+ */
+export function sleeperPlace(index, count, spacing, travelled) {
+  const length = count * spacing;
+  const start = (index - (count - 1) / 2) * spacing - travelled + length / 2;
+  const z = (((start % length) + length) % length) - length / 2;
+  return { z, size: clamp01((length / 2 - Math.abs(z)) / (spacing * 1.5)) };
+}
+
 /**
  * @param {typeof import('three')} THREE
  * @param {number} floorY height of the train's wheels (the rail top)
- * @returns {{ group: object, materials: object[], dispose: () => void }}
+ * @returns {{ group: object, materials: object[], scroll: (travelled: number) => void, dispose: () => void }}
  */
 export function buildPodium(THREE, floorY) {
   const S = SIZE;
@@ -72,13 +93,23 @@ export function buildPodium(THREE, floorY) {
   const sleeper = new THREE.BoxGeometry(S.sleeperLength, S.sleeperHeight, S.sleeperWidth);
   geometries.push(sleeper);
   const count = Math.floor(S.trackLength / S.sleeperSpacing);
+  const sleepers = [];
   for (let i = 0; i < count; i += 1) {
-    const z = (i - (count - 1) / 2) * S.sleeperSpacing;
     const mesh = new THREE.Mesh(sleeper, m.sleeper);
-    mesh.position.set(0, sleeperTop - S.sleeperHeight / 2, z);
+    mesh.position.y = sleeperTop - S.sleeperHeight / 2;
     mesh.renderOrder = 2;
     group.add(mesh);
+    sleepers.push(mesh);
   }
+  /** Moves the sleepers to where they are after `travelled` model units. */
+  const scroll = (travelled) => {
+    sleepers.forEach((mesh, i) => {
+      const { z, size } = sleeperPlace(i, count, S.sleeperSpacing, travelled);
+      mesh.position.z = z;
+      mesh.scale.setScalar(Math.max(0.0001, size));
+    });
+  };
+  scroll(0);
   for (const side of [-1, 1]) {
     add(new THREE.BoxGeometry(S.railWidth, S.railHeight, S.trackLength), m.rail, railBase + S.railHeight / 2, (side * S.gauge) / 2);
   }
@@ -87,6 +118,7 @@ export function buildPodium(THREE, floorY) {
   return {
     group,
     materials,
+    scroll,
     dispose() {
       for (const geometry of geometries) geometry.dispose();
       for (const mat of materials) mat.dispose();

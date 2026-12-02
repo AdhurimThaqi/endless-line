@@ -11,10 +11,11 @@
 // track (e.g. the ticket is lost), it grows in / shrinks away in place instead.
 
 import { backdropColors, createBackdrop } from './backdrop.js';
-import { buildPodium } from './podium.js';
+import { TREADMILL_SPEED, buildPodium } from './podium.js';
 import { SHOWCASE, arc, backdropOpacity, flight, podiumScale, spinStep, swapPop } from './showcase-motion.js';
 import { INSPECT, clampPitch, clampZoom, fitDistance, pinchZoom } from './view-limits.js';
 import { patchMaterial } from '../scene/mood-shader.js';
+import { findWheels } from '../train/wheels.js';
 
 const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
@@ -161,10 +162,20 @@ export function createInspectView({ getScene, getModel, eraOf, eras, beforeBack 
       finishClose(); // the scene was rebuilt or removed meanwhile
       return;
     }
-    if (!rig.flight) view.yaw += spinStep(now - motion.lastFrame, now - motion.lastInput, reducedMotion());
+    const reduced = reducedMotion();
+    if (!rig.flight) view.yaw += spinStep(now - motion.lastFrame, now - motion.lastInput, reduced);
+    if (!reduced) drive(Math.min(now - motion.lastFrame, 100) / 1000);
     motion.lastFrame = now;
     apply(now);
     if (rig) motion.raf = requestAnimationFrame(tick);
+  }
+
+  /** Treadmill: the sleepers scroll back under the train and its wheels turn, at track speed. */
+  function drive(seconds) {
+    const step = TREADMILL_SPEED * seconds;
+    rig.travelled += step;
+    rig.podium.scroll(rig.travelled);
+    for (const { node, radius } of rig.wheels) node.rotation.x += step / radius;
   }
 
   /** A drag, pinch or wheel: the turntable pauses for a moment. */
@@ -195,7 +206,7 @@ export function createInspectView({ getScene, getModel, eraOf, eras, beforeBack 
     const parts = {
       scene, holder, pivot, backdrop, distance, camera,
       clone: null, baseScale: 1, source: null, center: new THREE.Vector3(), podium: null,
-      swappedAt: -Infinity, colors: {},
+      swappedAt: -Infinity, colors: {}, wheels: [], travelled: 0,
     };
     putClone(parts, model);
     return parts;
@@ -225,6 +236,7 @@ export function createInspectView({ getScene, getModel, eraOf, eras, beforeBack 
     const width = Math.max(size.x, size.z);
     parts.baseScale = parts.distance / fitDistance(width, parts.camera.fov, parts.camera.aspect, INSPECT.fill);
     parts.clone = clone;
+    parts.wheels = findWheels(THREE, clone);
     parts.source = model;
     model.visible = false; // the copy stands in for it, also while flying back
 
@@ -234,6 +246,7 @@ export function createInspectView({ getScene, getModel, eraOf, eras, beforeBack 
       parts.podium.dispose();
     }
     parts.podium = buildPodium(THREE, -size.y / 2);
+    parts.podium.scroll(parts.travelled);
     const mood = parts.scene?.components?.['era-mood']?.uniforms;
     if (mood) for (const material of parts.podium.materials) patchMaterial(material, mood);
     parts.pivot.add(parts.podium.group);

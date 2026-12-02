@@ -168,4 +168,4 @@ New-NetFirewallRule -DisplayName "Vite dev server (5173)" -Direction Inbound -Pr
 
 ## Notes
 
-- **"VR" button in Samsung Internet:** the floating "VR" button at the bottom right is Samsung Internet's own button for pages with a playing video (the camera feed), not part of the app (`vr-mode-ui` is off). It does not appear in Chrome.
+- **"VR" button at the bottom right (corrected 02.12.2026):** this note first said the button was Samsung Internet's own. That was wrong: it is A-Frame's "Enter VR" button. A-Frame 1.6 renamed the setting that hides it to `xr-mode-ui`; the old `vr-mode-ui: enabled: false` in `src/scene/build-scene.js` did nothing. Fixed by using `xr-mode-ui`; a browser test checks the button is gone.

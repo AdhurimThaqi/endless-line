@@ -747,3 +747,10 @@ test.describe('Inspect mode', () => {
     expect(s).toMatchObject({ open: false, clones: 0, contentVisible: true });
   });
 });
+
+test('no A-Frame VR button in the corner (third feedback)', async ({ page }) => {
+  await page.goto('/');
+  await open3d(page);
+  await expect(page.locator('a-scene')).toBeAttached();
+  await expect(page.locator('.a-enter-vr-button')).toHaveCount(0);
+});

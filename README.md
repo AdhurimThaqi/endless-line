@@ -69,6 +69,7 @@ Legend: ✅ done · 🟡 in progress · ⏳ not started
 | 25.11.2026 | **First test with the printed ticket:** real tracking target, steadier tracking, "Ticket lost" hint, works in both orientations, inspect animation ([problems and fixes](Documentation/problems-and-fixes.md)) |
 | 02.12.2026 | **After the second feedback:** smaller train so it runs naturally through the curves; the island changes with the era (chalets, trees, gardens, overhead line from 1919); 1902 in black and white |
 | 02.12.2026 | **Inspect mode transitions:** tapping the train flies it off the track onto a turntable with a piece of track, in front of a studio backdrop in the era's colours; closing flies it back to its place on the track |
+| 02.12.2026 | **After the third feedback:** on the turntable the sleepers scroll under the train and its wheels turn, so it looks like it's driving (the "illusion of movement"); A-Frame's VR button removed |
 
 ### What comes next
 

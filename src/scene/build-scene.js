@@ -62,7 +62,7 @@ export function buildScene({
   const scene = el('a-scene', {
     embedded: '',
     renderer: 'antialias: true; colorManagement: true',
-    'vr-mode-ui': 'enabled: false',
+    'xr-mode-ui': 'enabled: false', // A-Frame 1.6 name; the old 'vr-mode-ui' no longer hides the VR button
     'device-orientation-permission-ui': 'enabled: false',
     'loading-screen': 'enabled: false',
     'data-mode': mode,

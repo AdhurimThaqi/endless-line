@@ -181,3 +181,11 @@ Limits of this test: a rendered video has no motion blur, noise, autofocus or gl
 # Second feedback with the professor 
 - We want to change a bit the environment like for example when the train changes also the trees, houses, etc are changed added new mountains and so on like thing of changing something when the train changes. Something also like in black and white.
 - Need to be careful with shiny image targets, its still the issue of size. The professor doesnt like the infinite rails cause it looks unnatural when the train goes to the curves area. Maybe increasing the size will help i dont know
+
+# Third feedback with the professor
+- The size scale is still a problem, we need to think of a tilting for no reason solution. 
+- We need to think of a solution how to scale the object in a reasonable way like for example "The camera is going nearer the object the object gets bigger" by default the haptics of how the user wants to zoom-in would be the index finger and the thumb moving or so called the standard zoom-in u do in images. 
+- The image target might be a problem as there are a lot of similar areas and the object sometimes glitches around or appears in a weird way. 
+- Also we need to animate the rails so it looks as the trains is moving. We need to remove the vr option shown in the bottom right area. 
+- We need some type of guideliness how everything works. Maybe we can add some weather conditions to the scene. And also we need to start working on the sound system.
+ 
