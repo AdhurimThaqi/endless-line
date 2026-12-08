@@ -4,6 +4,97 @@ What went wrong while testing with the printed ticket, why, and how it was fixed
 
 ---
 
+## 08.12.2026 · Samsung Internet showed the logo in the wrong colours
+
+**Problem:** On the Samsung phone, the start screen looked different: pure black background, grey rails, dark red sleepers, a darker Start button.
+
+**Cause:** Samsung Internet's dark mode recolours every website that doesn't declare itself dark. Our page is dark, but never told the browser.
+
+**Fix:** `<meta name="color-scheme" content="dark">` in `index.html` and `legal.html`, and `color-scheme: dark` in `tokens.css`. Samsung Internet (and Chrome's auto dark mode) then leave the colours as designed.
+
+---
+
+## 08.12.2026 · Timeline shown from the start; island shaking when zoomed in
+
+**Problem 1:** The timeline panel ("Era 1 of 5") was on screen from the first second of AR, before there was a train to control, and competed with the scan guide.
+
+**Cause:** `startAr()` showed the timeline straight away. That breaks the proposal's UX concept, **Start → Scan → Travel in time → Learn**, where the Scan stage has only "a scan frame and hint until the ticket is recognised".
+
+**Fix:** the timeline follows the stages:
+- **Scan:** only the scan guide.
+- **Found (Travel in time):** the timeline slides up. The first time, its label reads "Drag to travel in time" (the proposal mockup's wording) and the handle pulses until the slider or Play is first used; after that it shows "Era 2 of 5".
+- **Lost for over 1 s:** back to Scan. The timeline slides away and Play stops, since nobody sees the train.
+- **3D view:** no scan stage, so the timeline enters as soon as the view is ready.
+- **One instruction at a time:** "Pinch to zoom in" no longer appears together with the timeline, but once, after the timeline has been used. The "lost" scan guide repeats it.
+- Reduced motion: no slide, no pulse.
+
+**Problem 2:** Zoomed in, the island shook.
+
+**Cause:** zoom magnifies every small error of the estimated pose along with the picture, while MindAR's smoothing (a One Euro filter, `filterMinCF` / `filterBeta`) is tuned for 1×.
+
+**Fix:** the smoothing grows with the zoom: both filter values ÷ zoom², at most ÷ 6 (`src/ar/track-guard.js`). At 1× nothing changes. At 2× it's 4× steadier, with a little more lag, which matters less because people hold still when zoomed in. MindAR's documentation (tracking config) describes the same trade-off: lower `filterMinCF` → less jitter, higher `filterBeta` → less delay.
+
+**Tuning on the phone without a rebuild:** `?filterMinCF=0.0001&filterBeta=0.01&missTolerance=15&warmupTolerance=5` are the current values; change one at a time and note the result in device-testing.md.
+
+---
+
+## 08.12.2026 · Phone test of the test ticket: the island never disappeared, nobody knew what to do, no tap to focus
+
+**Problem 1:** With the detailed test ticket, the island stayed on screen after the phone moved away from the paper. It never disappeared.
+
+**Cause:** MindAR keeps tracking as long as **4** points of the target still match the camera picture, whatever the target. MindAR tracks the target at one image scale: 16 points on the old ticket, 46 on the test ticket, 57 on the random target. The new targets are full of small dots and ticks that look like ordinary texture, so a table or floor kept 4 of them "matching" and the target was never lost.
+
+**Fix:** `src/ar/track-guard.js` wraps MindAR's tracker: it keeps tracking only while **20 %** of the points match, never fewer than 4. That's 4 for the old ticket (unchanged), 10 for the test ticket and 12 for the random target. A close-up with half the target in view stays well above that. With `?debug`, the screen shows "points matched / needed" live, to check this on the phone.
+
+**Problem 2:** After Start AR, people didn't know what to do.
+
+**Fix:** a scan guide (`src/ui/scan-guide.js`). While the target isn't found: a frame in the middle with a faint picture of the exact target to point at, a moving scan line, a small phone-over-paper drawing, and "Point your camera at the ticket · Hold your phone flat above it, about 30 cm away". It disappears when the target is found. It comes back with "Ticket lost, point at it again · Pinch to zoom instead of moving closer" once the target has been lost for 1 s.
+
+**Problem 3:** Tapping the screen didn't focus the camera there, like the camera app does.
+
+**Fix:** tapping the AR view (not the train) asks the camera to focus on that spot once, then keep focusing there (`pointsOfInterest` with `focusMode: single-shot`, then `continuous`), with a yellow ring where you tapped. Only browsers that let websites do this react (Chrome on Android); the others ignore it.
+
+**Also:** a third test target, `?target=random`: an abstract greyscale pattern unrelated to the ticket (`scripts/make-random-target.py`, `exports/Endless Line - random target A4.pdf`). It has detail at every size and only greys, so a black-and-white print matches it exactly. It was recognised in **9 / 9** simulated photos in 3 runs out of 3, the best result of all targets (test ticket 6–9 / 9, old ticket 4 / 9).
+
+---
+
+## 08.12.2026 · Samsung S26: blurry and lost when leaning in; frozen after switching apps
+
+**Problem 1:** Moving the phone closer to see details made the picture blurry, and the ticket was lost.
+
+**Cause:** MindAR opens the camera with no settings (`facingMode: environment` only), so the browser gives a 640 × 480 picture from the main camera. Large phone main cameras can't focus closer than about 15–20 cm; the Samsung camera app hides this by switching to another lens, which a website can't do.
+
+**Fix:** pinch to zoom (`src/ar/camera-zoom.js`). Two fingers zoom the **camera** (up to 4×) where the browser allows it (Chrome on Android). The phone stays at a distance it can focus, while the ticket gets bigger and sharper in the picture. MindAR sees a bigger ticket and draws the island bigger, so it still sits on the ticket. Where the camera can't zoom (Safari on iPhone), pinching scales the island instead. The zoom shows top right ("2.0×"); tap it to go back to 1×. A short "Pinch to zoom in" hint appears the first time the ticket is found. The camera is also asked for continuous autofocus where it supports it.
+
+**Problem 2 (from a checklist review):** after switching to another app and back, the camera could stay frozen.
+
+**Cause:** Android may end the camera stream while the browser is in the background; nothing restarted it.
+
+**Fix:** when the page is shown again (or the stream reports it ended), MindAR restarts, the same way as after turning the phone (`src/ar/camera-shape.js`).
+
+---
+
+## 08.12.2026 · Test ticket with high contrast (does the artwork fix the close-up drops?)
+
+**Problem:** The ticket still drops out when the phone gets close (see 25.11.2026 below). The suspected cause is the artwork: large areas of one colour (the cream background, the red ∞) give MindAR nothing to recognise.
+
+**Test:** a high-contrast test ticket, same size and layout as the real one. The red header and the info column with the QR code stay; the main area becomes a low-poly landscape (neighbouring triangles differ clearly in brightness, never a repeating pattern), with the ∞ as a railway track with sleepers, station names, year badges and small irregular marks in every triangle. Generated by `scripts/make-test-ticket.py`, compiled with MindAR 1.2.5 into `src/assets/targets/ticket-test.mind`.
+
+Simulated phone photos (tilted, sensor noise, slight blur; 3 full views incl. dim light and lamp glare, 6 close-ups ≈ 2× zoom), 3 runs each:
+
+| | Current ticket | Landscape only | + track and labels | **+ small marks (used)** |
+|---|---|---|---|---|
+| Tracking points | 48 | 111 | 104 | **110** |
+| Matching points | 2246 | 4025 | 4317 | **4640** |
+| Recognised | 4 / 9 | 6 / 9 | 7 / 9 | **7–9 / 9** |
+| Close-ups recognised | 1 / 6 (QR column only) | 3 / 6 | 4 / 6 | **4–6 / 6** |
+
+**How to test on the phone:** print `exports/Endless Line - test ticket A4.pdf` at 100 % on **matte** paper, cut it out, and open the app with **`?target=test`** at the end of the address. Without it, the app looks for the normal ticket, so both can be compared with the same build.
+
+**If it is clearly better:** the final ticket keeps this kind of detail everywhere (the look can be calmer, but no large plain areas). Then it replaces `ticket.png` / `ticket.mind`, and `?target=test` can go.
+
+---
+
 ## 02.12.2026 · Second feedback: the train looked unnatural in the curves, the island never changed
 
 **Problem 1:** The professor found the endless track unnatural: in the curves, the train swings round like a toy.

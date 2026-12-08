@@ -754,3 +754,207 @@ test('no A-Frame VR button in the corner (third feedback)', async ({ page }) => 
   await expect(page.locator('a-scene')).toBeAttached();
   await expect(page.locator('.a-enter-vr-button')).toHaveCount(0);
 });
+
+test.describe('which ticket AR looks for', () => {
+  for (const [query, file] of [['', /\/ticket-(?!test-)[\w-]+\.mind$/], ['?target=test', /\/ticket-test-[\w-]+\.mind$/]]) {
+    test(`${query || 'default'}: ${query ? 'the high-contrast test ticket' : 'the printed ticket'}`, async ({ page }) => {
+      await page.addInitScript(() => {
+        if (!navigator.mediaDevices) return;
+        navigator.mediaDevices.getUserMedia = () => new Promise(() => {}); // camera prompt never answered
+      });
+      await page.goto(`/${query}`);
+      await skipWithoutCamera(page);
+      await startAr(page).click(LOAD_TIMEOUT);
+      await expect
+        .poll(() => page.evaluate(() => document.querySelector('a-scene')?.getAttribute('mindar-image')?.imageTargetSrc ?? ''), LOAD_TIMEOUT)
+        .toMatch(file);
+    });
+  }
+});
+
+test.describe('AR pinch zoom (third feedback: blurry when leaning in)', () => {
+  /** A fake back camera (a canvas stream); `canZoom` decides what it says it can do. */
+  async function fakeCamera(page, canZoom) {
+    await page.addInitScript((canZoom) => {
+      if (!navigator.mediaDevices) return;
+      window.__constraints = [];
+      navigator.mediaDevices.getUserMedia = async () => {
+        const canvas = Object.assign(document.createElement('canvas'), { width: 640, height: 480 });
+        const ctx = canvas.getContext('2d');
+        setInterval(() => ctx.fillRect(0, 0, 1, 1), 100);
+        const stream = canvas.captureStream(10);
+        const track = stream.getVideoTracks()[0];
+        track.getCapabilities = () =>
+          canZoom ? { zoom: { min: 1, max: 10, step: 0.1 }, focusMode: ['manual', 'continuous'] } : {};
+        track.applyConstraints = async (c) => {
+          window.__constraints.push(c);
+        };
+        return stream;
+      };
+    }, canZoom);
+  }
+
+  async function pinch(page, from, to) {
+    await page.evaluate(([from, to]) => {
+      const canvas = document.querySelector('a-scene').canvas;
+      const fire = (type, pointerId, x) =>
+        canvas.dispatchEvent(new PointerEvent(type, { pointerId, clientX: x, clientY: 300, isPrimary: pointerId === 1, bubbles: true }));
+      fire('pointerdown', 1, 300 - from / 2);
+      fire('pointerdown', 2, 300 + from / 2);
+      fire('pointermove', 2, 300 - from / 2 + to);
+      fire('pointerup', 2, 300 - from / 2 + to);
+      fire('pointerup', 1, 300 - from / 2);
+    }, [from, to]);
+  }
+
+  test('zooms the camera and asks it to keep focusing; the badge resets it', async ({ page }) => {
+    await fakeCamera(page, true);
+    await page.goto('/?debug');
+    await skipWithoutCamera(page);
+    await startAr(page).click(LOAD_TIMEOUT);
+    await expect.poll(() => page.evaluate(() => window.__endless.zoom?.mode), LOAD_TIMEOUT).toBe('camera');
+    expect(await page.evaluate(() => window.__constraints)).toContainEqual({ advanced: [{ focusMode: 'continuous' }] });
+    await expect(page.locator('#zoom-reset')).toBeHidden();
+
+    await pinch(page, 100, 250);
+    await expect(page.locator('#zoom-reset')).toHaveText('2.5×');
+    await expect.poll(() => page.evaluate(() => window.__constraints.at(-1))).toEqual({ advanced: [{ zoom: 2.5 }] });
+    await expect(page.locator('#inspect-layer, .inspect').first()).toBeHidden(); // a pinch is not a tap
+
+    await page.locator('#zoom-reset').click();
+    await expect(page.locator('#zoom-reset')).toBeHidden();
+    await expect.poll(() => page.evaluate(() => window.__constraints.at(-1))).toEqual({ advanced: [{ zoom: 1 }] });
+  });
+
+  test('without camera zoom, pinching scales the island', async ({ page }) => {
+    await fakeCamera(page, false);
+    await page.goto('/?debug');
+    await skipWithoutCamera(page);
+    await startAr(page).click(LOAD_TIMEOUT);
+    await expect.poll(() => page.evaluate(() => window.__endless.zoom?.mode), LOAD_TIMEOUT).toBe('island');
+    await pinch(page, 100, 200);
+    await expect(page.locator('#zoom-reset')).toHaveText('2.0×');
+    const scale = () =>
+      page.evaluate(() => document.querySelector('[mindar-image-target]').firstElementChild.object3D.scale.x);
+    expect(await scale()).toBeCloseTo(2);
+    await page.locator('#zoom-reset').click();
+    expect(await scale()).toBeCloseTo(1);
+  });
+
+  test('scan guide: shows what to point at until found, and again when lost', async ({ page }) => {
+    await fakeCamera(page, true);
+    await page.goto('/?debug&target=random');
+    await skipWithoutCamera(page);
+    await startAr(page).click(LOAD_TIMEOUT);
+    const guide = page.locator('#scan-guide');
+    await expect(guide).toBeVisible(LOAD_TIMEOUT);
+    await expect(guide).toContainText('Point your camera at the printed pattern');
+    await expect(guide.locator('.scan-preview')).toHaveAttribute('src', /random-preview.*\.webp/);
+    await expect(page.locator('#hint')).toBeHidden();
+
+    const target = '[mindar-image-target]';
+    await page.evaluate((t) => document.querySelector(t).emit('targetFound'), target);
+    await expect(guide).toBeHidden();
+    await page.evaluate((t) => document.querySelector(t).emit('targetLost'), target);
+    await expect(guide).toContainText('Printed pattern lost', { timeout: 3000 });
+    await expect(guide).toHaveAttribute('data-state', 'lost');
+  });
+
+  test('UX stages: no timeline while scanning; it enters when found, inviting the drag, and leaves when lost', async ({ page }) => {
+    await fakeCamera(page, true);
+    await page.goto('/?debug');
+    await skipWithoutCamera(page);
+    await startAr(page).click(LOAD_TIMEOUT);
+    const timeline = page.locator('#timeline');
+    await expect(page.locator('#scan-guide')).toBeVisible(LOAD_TIMEOUT);
+    await expect(timeline).toBeHidden(); // stage 2, Scan: scan frame and hint only
+
+    const target = '[mindar-image-target]';
+    await page.evaluate((t) => document.querySelector(t).emit('targetFound'), target);
+    await expect(timeline).toBeVisible(); // stage 3, Travel in time
+    await expect(page.locator('#era-count')).toHaveText('Drag to travel in time');
+    await expect(timeline).toHaveClass(/is-inviting/);
+    await expect(page.locator('#hint')).toBeHidden(); // one instruction at a time
+
+    await page.getByRole('slider', { name: 'Era' }).fill('1');
+    await expect(page.locator('#era-count')).toHaveText('Era 2 of 5');
+    await expect(timeline).not.toHaveClass(/is-inviting/);
+    await expect(page.locator('#hint')).toHaveText('Pinch to zoom in', { timeout: 4000 }); // after first use
+
+    await page.locator('#timeline-play').click();
+    await page.evaluate((t) => document.querySelector(t).emit('targetLost'), target);
+    await expect(timeline).toBeHidden({ timeout: 3000 }); // back to Scan after 1 s
+    await expect(page.locator('#timeline-play')).toHaveAttribute('aria-pressed', 'false');
+    await page.evaluate((t) => document.querySelector(t).emit('targetFound'), target);
+    await expect(timeline).toBeVisible();
+    await expect(page.locator('#era-count')).toHaveText('Era 2 of 5'); // the invitation is shown once
+  });
+
+  test('tap to focus: asks the camera to focus where tapped and shows a ring', async ({ page }) => {
+    await fakeCamera(page, true);
+    await page.goto('/?debug');
+    await skipWithoutCamera(page);
+    await startAr(page).click(LOAD_TIMEOUT);
+    await expect.poll(() => page.evaluate(() => window.__endless.zoom?.mode), LOAD_TIMEOUT).toBe('camera');
+    await page.mouse.click(60, 200); // left edge, away from the (hidden) train
+    await expect(page.locator('#focus-ring')).toBeVisible();
+    const last = await page.evaluate(() => window.__constraints.find((c) => c.advanced?.[0]?.pointsOfInterest));
+    expect(last.advanced[0].focusMode).toBe('single-shot');
+    expect(last.advanced[0].pointsOfInterest[0].x).toBeGreaterThanOrEqual(0);
+    expect(last.advanced[0].pointsOfInterest[0].x).toBeLessThan(0.5);
+  });
+
+  test('the tracker needs more matching points on a detailed target', async ({ page }) => {
+    await fakeCamera(page, false);
+    await page.goto('/?debug&target=random');
+    await skipWithoutCamera(page);
+    await startAr(page).click(LOAD_TIMEOUT);
+    await expect.poll(() => page.evaluate(() => window.__endless.zoom?.mode), LOAD_TIMEOUT).toBe('island');
+    const guarded = await page.evaluate(
+      () => document.querySelector('a-scene').systems['mindar-image-system'].controller.tracker.guarded,
+    );
+    expect(guarded).toBe(true);
+  });
+});
+
+test('AR: a camera stopped while in another app restarts when coming back', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!navigator.mediaDevices) return;
+    window.__cameraStarts = 0;
+    navigator.mediaDevices.getUserMedia = async () => {
+      window.__cameraStarts += 1;
+      const canvas = Object.assign(document.createElement('canvas'), { width: 640, height: 480 });
+      const ctx = canvas.getContext('2d');
+      setInterval(() => ctx.fillRect(0, 0, 1, 1), 100);
+      return canvas.captureStream(10);
+    };
+  });
+  await page.goto('/?debug');
+  await skipWithoutCamera(page);
+  await startAr(page).click(LOAD_TIMEOUT);
+  await expect.poll(() => page.evaluate(() => window.__endless.zoom?.mode), LOAD_TIMEOUT).toBeTruthy();
+  expect(await page.evaluate(() => window.__cameraStarts)).toBe(1);
+  // The system stops the camera while the browser is in the background, then the page is shown again.
+  await page.evaluate(() => {
+    document.querySelector('a-scene').systems['mindar-image-system'].video.srcObject.getVideoTracks()[0].stop();
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect.poll(() => page.evaluate(() => window.__cameraStarts), LOAD_TIMEOUT).toBe(2);
+});
+
+test('3D view: the timeline enters once the view is ready and invites the drag', async ({ page }) => {
+  await page.goto('/');
+  await open3d(page);
+  await expect(page.locator('#timeline')).toBeVisible();
+  await expect(page.locator('#era-count')).toHaveText('Drag to travel in time');
+  await page.locator('#timeline-play').click();
+  await expect(page.locator('#era-count')).toHaveText('Era 1 of 5');
+});
+
+test('pages declare their dark colours, so browser dark modes (Samsung Internet) leave them alone', async ({ page }) => {
+  for (const path of ['/', '/legal.html']) {
+    await page.goto(path);
+    await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute('content', 'dark');
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe('dark');
+  }
+});

@@ -10,13 +10,13 @@ Unofficial student project for I.BA_WEBXR (HSLU, HS 2026), not affiliated with S
 
 ---
 
-## Status at a glance (17.11.2026)
+## Status at a glance (08.12.2026)
 
 | | |
 |---|---|
-| **Working now** | Loading screen, start screen, error screens, 3D fallback view, ∞ track with arch viaduct, train looping on it, timeline through all 5 eras: one train per era, swapped while it keeps driving, colour mood, steam smoke |
-| **In progress** | F3: ticket card artwork, tracking hints ("Ticket lost"), MindAR filter tuning on real phones |
-| **Next up** | F5 sound and F6 info cards (due 02.12.2026) |
+| **Working now** | Tracking of the printed ticket, ∞ track on a modelled island that changes with the era, timeline through 5 eras (one train each, 1902 black and white → colour), info card, inspect mode (train flies onto a turntable and drives there), scan guide, pinch to zoom and tap to focus in AR |
+| **In progress** | Third feedback: pinch-to-zoom in AR, steadier tracking, a short walkthrough, weather; real train facts; new ticket artwork |
+| **Next up** | Phone tests, presentation on 16.12.2026 |
 | **Tracking library** | MindAR – final decision on 10.11.2026 (8th Wall was tested and dropped) |
 
 ## Features and progress
@@ -27,10 +27,10 @@ The features F1–F6 come from the [project proposal](Documentation/WebXR_Projec
 |---|---|---|---|
 | **F1** Loading screen | Logo, title and a "Loading trains… %" bar | 04.11.2026 | ✅ Done 04.11.2026 |
 | **F2** Start, errors, fallback | "Start AR" button, camera/offline error messages, "View in 3D" without a ticket | 04.11.2026 | ✅ Done 04.11.2026 |
-| **F3** Tracking & endless loop | Ticket is recognised, ∞ track appears, train loops endlessly | 18.11.2026 | 🟡 Track + loop done 04.11.2026; real ticket, hints and tuning still open |
+| **F3** Tracking & endless loop | Ticket is recognised, ∞ track appears, train loops endlessly | 18.11.2026 | 🟡 Works with the printed ticket since 25.11.2026; new ticket artwork and steadier tracking still open |
 | **F4** Timeline | Slider through 5 eras: train, colour mood and year change | 25.11.2026 | ✅ Done 17.11.2026 (coupled train added the same day) |
-| **F5** Sound | Era sounds with crossfade, mute button | 02.12.2026 | ⏳ Not started |
-| **F6** Train info & polish | Tap the train for an info card, "Ride again", QR code on the ticket | 02.12.2026 | ⏳ Not started |
+| **F5** Sound | Era sounds with crossfade, mute button | 02.12.2026 | ❌ Dropped 08.12.2026: the synthesised sound sounded artificial |
+| **F6** Train info & polish | Tap the train for an info card, "Ride again", QR code on the ticket | 02.12.2026 | 🟡 Info card, "Ride again", inspect mode and QR code done; train facts still placeholders |
 
 Legend: ✅ done · 🟡 in progress · ⏳ not started
 
@@ -70,14 +70,17 @@ Legend: ✅ done · 🟡 in progress · ⏳ not started
 | 02.12.2026 | **After the second feedback:** smaller train so it runs naturally through the curves; the island changes with the era (chalets, trees, gardens, overhead line from 1919); 1902 in black and white |
 | 02.12.2026 | **Inspect mode transitions:** tapping the train flies it off the track onto a turntable with a piece of track, in front of a studio backdrop in the era's colours; closing flies it back to its place on the track |
 | 02.12.2026 | **After the third feedback:** on the turntable the sleepers scroll under the train and its wheels turn, so it looks like it's driving (the "illusion of movement"); A-Frame's VR button removed |
+| 08.12.2026 | **Close-ups and tracking:** pinch to zoom in AR (zooms the camera instead of leaning in, which blurred the picture); continuous focus; the camera restarts after switching apps; tap to focus; a scan guide that shows what to point at; the target is now lost when too few of its points match; two test targets (`?target=test`, `?target=random`); the timeline appears only once the ticket is found (UX stages Scan → Travel in time) and invites the first drag; steadier tracking when zoomed in; sound dropped |
 
 ### What comes next
 
 | Date | Milestone |
 |---|---|
-| 18.11.2026 | F3 finished: ticket tracking + ∞ loop with 1 train |
-| 02.12.2026 | F5 sound · F6 info cards & polish |
-| 09.12.2026 | Hosting, share preview image, failure-path and device testing |
+| 09.12.2026 | Pinch-to-zoom in AR, steadier tracking (keep level, ignore jumps, fade-in) |
+| 10.12.2026 | Short walkthrough with a "?" button; real train facts |
+| 11.12.2026 | New ticket artwork, printed matte, compiled and measured; phone test |
+| 14.12.2026 | Weather (if time allows), device test log on iPhone and Android |
+| 15.12.2026 | Feature freeze, backup video of AR, rehearsal |
 | 16.12.2026 | Demo station & oral report |
 
 ## Getting started
@@ -185,9 +188,9 @@ tests/
 
 ## Open points
 
-- Ticket card artwork (A6) and its compiled tracking target – the app still uses MindAR's example card.
-- Era facts, info texts, sounds and the source link – placeholders for now.
-- Phone test of the tracking (discussion.md §1.7.2) and MindAR filter values (device-testing.md).
+- New ticket artwork (asymmetric, detail everywhere, printed matte) and its compiled tracking target – see [problems and fixes](Documentation/problems-and-fixes.md).
+- Era facts, info texts and the source link – placeholders for now.
+- Phone tests (device-testing.md), including the MindAR filter values, pinch zoom on iPhone (scales the island there) and the test ticket.
 - Share preview image (`og:image`) – can now use the live URL.
 - F4: phone test of the timeline; era light colours in `content.js` are first guesses. The fog tint from the design spec was left out because fog behaves unpredictably at AR scale.
 

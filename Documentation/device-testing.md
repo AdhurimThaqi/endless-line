@@ -38,6 +38,16 @@ Devices:
 | "Ticket lost" hint after 1 s | | | | |
 | ≥ 30 FPS (`?debug`) | | | | |
 
+**Test targets (`?target=test` / `?target=random`, printed from `exports/`, matte):** compare in the same spot and light.
+
+| Check | Normal ticket | Test ticket | Random | Date | Notes |
+|---|---|---|---|---|---|
+| Recognised within 2 s (30–40 cm) | | | | | |
+| Stays when leaning in to ~15 cm (each corner) | | | | | |
+| Stays when tilted ~45° | | | | | |
+| Under a desk lamp (glare) | | | | | |
+| Dim room | | | | | |
+
 ## F4 · Timeline
 
 | Check | iPhone (Safari) | Android (Chrome) | Date | Notes |
@@ -49,14 +59,25 @@ Devices:
 | Colour mood changes per era | | | | |
 | Play button runs through all eras | | | | |
 
-## F5 · Sound
+## Pinch zoom & camera (replaces F5 sound, dropped 08.12.2026)
 
 | Check | iPhone (Safari) | Android (Chrome) | Date | Notes |
 |---|---|---|---|---|
-| Sound plays after "Start AR" (iOS unlock works) | | | | |
-| Crossfade + whistle on era change | | | | |
-| Mute button works and is kept for the session | | | | |
-| Sound pauses on ticket lost / tab hidden | | | | |
+| "Pinch to zoom in" hint after the ticket is first found | | | | |
+| Pinch zooms the camera (Android) / scales the island (iPhone) | | | | |
+| Island stays on the ticket while zoomed in (2–3×) | | | | |
+| Picture sharp at 2–3× from ~30 cm | | | | |
+| "2.0×" badge resets to 1× when tapped | | | | |
+| Pinching never opens inspect mode | | | | |
+| Switch to another app and back: camera runs again | | | | |
+| Tap (not on the train) focuses there, yellow ring | | | | |
+| Scan guide shows the right target picture until found | | | | |
+| Move away from the target: island disappears within ~1 s (`?debug`: points fall below "needed") | | | | |
+| Scan guide comes back with "lost" text | | | | |
+| No timeline while scanning; it slides up when found | | | | |
+| "Drag to travel in time" + pulsing handle until first use | | | | |
+| Timeline slides away when lost > 1 s, back when found | | | | |
+| Zoomed in 2–3×: island steady when holding still | | | | |
 
 ## F6 · Train info & polish
 

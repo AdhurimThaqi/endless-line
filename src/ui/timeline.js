@@ -1,9 +1,18 @@
 // Timeline (F4): a native range slider with one stop per era, a year counter and a Play button.
-// The slider only talks to the era state; the train, mood and (later) sound listen to the state.
+// The slider only talks to the era state; the train and the colour mood listen to the state.
+// It enters (slides up) when there is a train to control and leaves when there isn't (UX concept:
+// Start → Scan → Travel in time → Learn). Until it's first used, its label invites the drag
+// ("Drag to travel in time", from the proposal mockup) and the handle pulses.
 
 export const PLAY_INTERVAL_MS = 5000;
 export const YEAR_TWEEN_MS = 550; // same as the train swap
 export const NEXT_HIGHLIGHT_MS = 1000; // the next year label lights up in the last second
+export const INVITE = 'Drag to travel in time';
+
+/** The small line above the year: the invitation until first use, then "Era 2 of 5". */
+export function countLabel(index, total, inviting) {
+  return inviting ? INVITE : `Era ${index + 1} of ${total}`;
+}
 // A frame longer than this counts as 1 s: a tab back from the background moves on at most one
 // second, while a slow device (down to 1 fps) still keeps real time.
 const MAX_FRAME_MS = 1000;
@@ -63,6 +72,25 @@ export function createTimeline({ eras, state }) {
   let countdown = 0; // rAF id of the Play loop
   let elapsed = 0;
   let lastFrame = 0;
+  let inviting = true;
+  const onFirstUse = [];
+  root.classList.add('is-inviting');
+
+  function endInvite() {
+    if (!inviting) return;
+    inviting = false;
+    root.classList.remove('is-inviting');
+    count.textContent = countLabel(state.index, eras.length, false);
+    onFirstUse.splice(0).forEach((fn) => fn());
+  }
+
+  // Leaving: slide away, then hide (at once without motion).
+  root.addEventListener('animationend', (event) => {
+    if (event.target === root && root.classList.contains('is-leaving')) {
+      root.classList.remove('is-leaving');
+      root.hidden = true;
+    }
+  });
 
   /** Shows how far Play is towards the next era (progress 0…1), or clears it (null). */
   function showCountdown(progress) {
@@ -95,7 +123,7 @@ export function createTimeline({ eras, state }) {
     slider.setAttribute('aria-valuetext', eraLabel(era));
     slider.style.setProperty('--progress', String(index / last)); // red fill up to the thumb
     if (!playing) slider.style.setProperty('--next', String(index / last)); // no countdown segment
-    count.textContent = `Era ${index + 1} of ${eras.length}`;
+    count.textContent = countLabel(index, eras.length, inviting);
     name.replaceChildren(era.name);
     if (era.nickname) {
       const nickname = document.createElement('span');
@@ -137,11 +165,13 @@ export function createTimeline({ eras, state }) {
   }
 
   slider.addEventListener('input', () => {
+    endInvite();
     setPlaying(false); // any manual input stops auto-play
     state.setEra(slider.value);
   });
 
   play.addEventListener('click', () => {
+    endInvite();
     if (playing) {
       setPlaying(false);
       return;
@@ -154,11 +184,27 @@ export function createTimeline({ eras, state }) {
   render(state.index, { animate: false });
 
   return {
+    /** Slides up into view (the CSS animation runs whenever it appears). */
     show() {
+      root.classList.remove('is-leaving');
       root.hidden = false;
     },
-    hide() {
-      root.hidden = true;
+    /** Slides away, then hides; `animate: false` (or reduced motion) hides at once. */
+    hide({ animate = true } = {}) {
+      if (root.hidden) return;
+      if (!animate || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        root.classList.remove('is-leaving');
+        root.hidden = true;
+        return;
+      }
+      root.classList.add('is-leaving');
+    },
+    get isShown() {
+      return !root.hidden && !root.classList.contains('is-leaving');
+    },
+    /** Called once, the first time someone drags the slider or presses Play. */
+    onFirstUse(fn) {
+      if (inviting) onFirstUse.push(fn);
     },
     /** "Loading train…" while the picked era's model is still downloading. */
     setStatus(text) {

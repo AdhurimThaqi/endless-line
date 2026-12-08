@@ -12,6 +12,9 @@
       content="124 years of Swiss rail, on your table. Scan the ticket card and watch a train travel from 1902 to today."
     />
     <meta name="theme-color" content="#0f1420" />
+    <!-- The page is dark already: stops Samsung Internet's dark mode (and Chrome's auto dark)
+         from recolouring it, which turned the logo grey and dark red on a Samsung phone. -->
+    <meta name="color-scheme" content="dark" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 
     <!-- Share preview. og:image needs an absolute URL, added once hosting is known (milestone 09.12). -->
@@ -158,6 +161,35 @@
 
     <div id="hud" class="hud" hidden>
       <p id="hint" class="hint" aria-live="polite" hidden></p>
+      <!-- AR onboarding while the target isn't found (src/ui/scan-guide.js) -->
+      <div id="scan-guide" class="scan-guide" aria-live="polite" hidden>
+        <div class="scan-frame">
+          <img class="scan-preview" alt="" />
+          <span class="scan-corner scan-corner--tl"></span>
+          <span class="scan-corner scan-corner--tr"></span>
+          <span class="scan-corner scan-corner--bl"></span>
+          <span class="scan-corner scan-corner--br"></span>
+          <span class="scan-line"></span>
+        </div>
+        <div class="scan-card">
+          <svg class="scan-how" viewBox="0 0 120 70" aria-hidden="true">
+            <path class="scan-how-paper" d="M14 56 L106 56 L94 66 L26 66 Z" />
+            <g class="scan-how-phone">
+              <rect x="44" y="4" width="32" height="44" rx="5" />
+              <rect class="scan-how-screen" x="47.5" y="9" width="25" height="33" rx="2" />
+              <path class="scan-how-beam" d="M50 48 L30 60 L90 60 L70 48 Z" />
+            </g>
+          </svg>
+          <div>
+            <p class="scan-title"></p>
+            <p class="scan-tip"></p>
+          </div>
+        </div>
+      </div>
+      <!-- Tap to focus: a ring where the camera focuses -->
+      <span id="focus-ring" class="focus-ring" hidden></span>
+      <!-- AR pinch zoom (src/ar/camera-zoom.js): shows the zoom, tap to go back to 1× -->
+      <button id="zoom-reset" class="zoom-badge" type="button" hidden></button>
 
       <!-- F4 timeline. Stops and labels come from content.js (src/ui/timeline.js). -->
       <section id="timeline" class="timeline" aria-label="Timeline" hidden>

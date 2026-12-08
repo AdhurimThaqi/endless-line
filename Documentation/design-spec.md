@@ -184,12 +184,7 @@ Failure paths tested: denied permission, airplane mode, broken file name.
 
 ### F5 · Sound
 
-- `sound.js` wraps Howler: one looping `Howl` per era (steam, early electric, modern), plus a short whistle / chime.
-- Era change → `fade()` old loop out, new loop in, ≤ 1 s, and play the whistle once.
-- Audio unlocked by the "Start AR" / "View in 3D" tap.
-- Mute button always visible; the choice is stored in `sessionStorage` (try/catch) for the session.
-- Pause on tracking lost (> 1 s) and on `visibilitychange` → hidden; resume when back.
-- Files: CC0 or own recordings, AAC/MP3, ≤ 300 KB each (checked by `check-size.js`). Licences listed in `legal.html`.
+**Dropped 08.12.2026.** A synthesised version (Web Audio: steam beats, motor hum, rail clacks, whistle / horn / chime) was built and tested, but it sounded artificial, so it was removed. The experience is silent; nothing on screen depends on sound.
 
 ### F6 · Train info, end state & production polish
 

@@ -14,9 +14,13 @@ import { createInfoCard } from './ui/info-card.js';
 import { createInspectView } from './inspect/inspect-view.js';
 import { isTap } from './inspect/view-limits.js';
 import { createTimeline } from './ui/timeline.js';
-import { createTrackingHint } from './ui/tracking-hint.js';
+import { createTrackingHint, HINTS } from './ui/tracking-hint.js';
+import { createScanGuide } from './ui/scan-guide.js';
+import { guardTracker } from './ar/track-guard.js';
 import { readTrackingFilter } from './tracking-filter.js';
 import { readTrainScale } from './train-scale.js';
+import { readTarget } from './target-choice.js';
+import { createCameraZoom, focusPoint, zoomLabel } from './ar/camera-zoom.js';
 import { watchCameraShape } from './ar/camera-shape.js';
 import {
   MESSAGES,
@@ -31,7 +35,8 @@ import {
 
 // The printed ticket card (the area inside the dashed line on "Endless Line - A4.pdf").
 // ticket.png is the source image; ticket.mind was compiled from it with MindAR 1.2.5.
-const TARGET = 'targets/ticket.mind';
+// ?target=test: the high-contrast test ticket instead (src/target-choice.js).
+const TARGET = readTarget(location.search);
 const MODELS = eras.map((era) => assetUrl(era.model));
 const MOODS = eras.map((era) => era.mood.saturation);
 const TONES = eras.map((era) => era.mood.tone);
@@ -42,7 +47,28 @@ let cameraShape = null; // AR only: restarts MindAR when the phone is turned
 
 const state = createEraState(eras.length);
 const timeline = createTimeline({ eras, state });
-const trackingHint = createTrackingHint({ show: showHint });
+// AR onboarding: while the target isn't found, the scan guide shows what to point at.
+const scanGuide = createScanGuide({
+  root: document.getElementById('scan-guide'),
+  preview: TARGET.preview,
+  label: TARGET.label,
+});
+// UX concept, AR: Scan (scan guide only) → Travel in time (timeline) → back to Scan when the
+// ticket has been lost for over 1 s. The timeline only shows while there is a train to control.
+const trackingHint = createTrackingHint({
+  show: (text) => {
+    if (text) {
+      showHint(null);
+      scanGuide.show(text === HINTS.lost ? 'lost' : 'searching');
+      timeline.stop(); // nobody sees the train now
+      timeline.hide();
+    } else {
+      scanGuide.hide();
+      if (!inspect.isOpen) timeline.show();
+    }
+  },
+});
+const DEBUG = new URLSearchParams(location.search).has('debug');
 const card = createInfoCard({ eras, state, sourceUrl, onLookCloser: () => inspect.open() });
 const inspect = createInspectView({
   getScene: () => scene,
@@ -57,6 +83,7 @@ const inspect = createInspectView({
   },
 });
 const hud = document.getElementById('hud');
+
 inspect.onOpen(() => {
   timeline.stop();
   timeline.hide();
@@ -64,7 +91,7 @@ inspect.onOpen(() => {
 });
 inspect.onClose(() => {
   hud.classList.remove('is-inspecting');
-  if (scene) timeline.show();
+  if (scene && !scanGuide.state) timeline.show(); // not while the AR ticket is lost
   cameraShape?.check(); // the phone may have been turned while inspecting
 });
 document.getElementById('inspect-info').addEventListener('click', () => card.open());
@@ -90,7 +117,20 @@ function watchTaps(s) {
     if (!down || !isTap(down, up) || inspect.isOpen || card.isOpen) return;
     down = null;
     if (hitsTrain(s, event)) inspect.open();
+    else if (s.dataset.mode === 'ar') focusHere(s, event);
   });
+}
+
+/** AR: tap to focus the camera there, like the camera app. */
+function focusHere(s, event) {
+  const video = s.systems['mindar-image-system']?.video;
+  if (!zoom?.focusAt(focusPoint(event.clientX, event.clientY, video?.getBoundingClientRect()))) return;
+  const ring = document.getElementById('focus-ring');
+  ring.hidden = true;
+  ring.style.left = `${event.clientX}px`;
+  ring.style.top = `${event.clientY}px`;
+  void ring.offsetWidth; // restart the animation
+  ring.hidden = false;
 }
 
 function hitsTrain(s, event) {
@@ -109,7 +149,7 @@ function hitsTrain(s, event) {
   return raycaster.intersectObject(train.hitBox, false).length > 0;
 }
 
-// One era change → train, colour mood and island. (F5 adds the sound here.)
+// One era change → train, colour mood and island.
 state.onChange(({ index }) => {
   if (!scene) return;
   const { saturation, tone, light } = eras[index].mood;
@@ -158,7 +198,7 @@ async function prepare(mode) {
     scenery: SCENERY,
     era: state.index, // the current era loads before Start; the others are preloaded later
     mood: eras[state.index].mood,
-    targetUrl: mode === 'ar' ? assetUrl(TARGET) : undefined,
+    targetUrl: mode === 'ar' ? assetUrl(TARGET.mind) : undefined,
     trackingFilter: readTrackingFilter(location.search),
     trainScale: readTrainScale(location.search),
     onProgress: (fraction) => setProgress('train', fraction),
@@ -168,15 +208,46 @@ async function prepare(mode) {
   setReady(true);
 }
 
+// AR pinch zoom: zooms the camera (or scales the island where the camera can't zoom).
+const zoomBadge = document.getElementById('zoom-reset');
+const PINCH_HINT = 'Pinch to zoom in';
+let zoom = null;
+
+function setUpZoom(target) {
+  const content = target?.firstElementChild;
+  zoom = createCameraZoom({
+    surface: scene.canvas,
+    enabled: () => !inspect.isOpen && !card.isOpen,
+    setIslandScale: (scale) => content?.object3D.scale.setScalar(scale),
+    onChange: ({ value, min, zoomed }) => {
+      zoomBadge.hidden = !zoomed;
+      zoomBadge.textContent = zoomLabel(value, min);
+      zoomBadge.setAttribute('aria-label', `Zoom ${zoomLabel(value, min)}, tap to reset`);
+    },
+  });
+  zoomBadge.addEventListener('click', () => zoom.reset());
+  // One instruction at a time: the timeline invites first; once it has been used, tell people
+  // (once) that they can zoom instead of leaning in. The "lost" scan guide repeats it.
+  timeline.onFirstUse(() => {
+    setTimeout(() => {
+      if (scanGuide.state || inspect.isOpen || zoomBadge.hidden === false) return;
+      showHint(PINCH_HINT);
+      setTimeout(() => {
+        if (document.getElementById('hint').textContent === PINCH_HINT) showHint(null);
+      }, 3500);
+    }, 1500);
+  });
+}
+
 function startAr() {
   showXr();
-  timeline.show();
   showHint('Starting camera…');
   // Don't compete with the camera start-up: preload once the ticket has been found.
   const target = scene.querySelector('[mindar-image-target]');
   target?.addEventListener('targetFound', preloadOtherTrains, { once: true });
   target?.addEventListener('targetFound', () => trackingHint.found());
   target?.addEventListener('targetLost', () => trackingHint.lost());
+  setUpZoom(target);
   scene.addEventListener('arError', () => {
     showMessage({
       ...MESSAGES.cameraBlocked,
@@ -192,12 +263,21 @@ function startAr() {
     // arReady comes just before the new tracker processes its first frame.
     if (target) target.object3D.visible = false;
     trackingHint.ready();
+    // Lose the target when too few of its points match (not MindAR's fixed 4): src/ar/track-guard.js
+    guardTracker(scene.systems['mindar-image-system'].controller, {
+      onPoints: DEBUG ? showPoints : undefined,
+      zoom: () => (zoom ? zoom.value / zoom.range.min : 1), // steadier when zoomed in
+    });
+    // A new camera stream each (re)start: ask it for focus and the zoom again.
+    zoom.attach(scene.systems['mindar-image-system'].video?.srcObject?.getVideoTracks?.()[0]);
   });
   cameraShape = watchCameraShape({
     scene,
     canRestart: () => !inspect.isOpen, // inspect holds MindAR paused; checked again on close
     onRestart: () => {
       trackingHint.stop();
+      scanGuide.hide();
+      timeline.hide({ animate: false }); // back to Scan once the camera runs again
       showHint('Starting camera…');
       // Hide the island until the new tracker finds the ticket (MindAR then emits targetFound).
       if (target) target.object3D.visible = false;
@@ -208,6 +288,7 @@ function startAr() {
 
 async function openFallback() {
   trackingHint.stop();
+  scanGuide.hide();
   if (scene?.dataset.mode !== 'fallback') {
     showStart();
     try {
@@ -249,8 +330,19 @@ async function boot() {
   }
 }
 
-if (new URLSearchParams(location.search).has('debug')) {
-  window.__endless = { loadLibraries, state, card, inspect, get scene() { return scene; } };
+/** ?debug: how many target points match right now, and how many are needed to keep tracking. */
+let pointsReadout = null;
+function showPoints(matched, needed) {
+  if (!pointsReadout) {
+    pointsReadout = document.createElement('p');
+    pointsReadout.className = 'debug-points';
+    document.getElementById('hud').append(pointsReadout);
+  }
+  pointsReadout.textContent = `points ${matched} / ${needed}`;
+}
+
+if (DEBUG) {
+  window.__endless = { loadLibraries, state, card, inspect, scanGuide, get zoom() { return zoom; }, get scene() { return scene; } };
 }
 
 boot();
