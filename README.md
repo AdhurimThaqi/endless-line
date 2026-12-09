@@ -4,9 +4,13 @@ A handheld Web AR experience about the history of Swiss rail. Scan the ticket ca
 
 Unofficial student project for I.BA_WEBXR (HSLU, HS 2026), not affiliated with SBB.
 
-**Live:** https://im-tech-unfolded-559919.pages.switch.ch/ (open it on your phone)
+**▶ Try it (public link):** **https://adhurimthaqi.github.io/endless-line/**
 
-**Author:** Adhurim Thaqi · **Last updated:** 17.11.2026
+Open it on your phone (Chrome on Android, Safari on iPhone) and point the camera at the printed ticket. No ticket? Tap "View in 3D".
+
+The GitLab Pages copy (https://im-tech-unfolded-559919.pages.switch.ch/) only opens for signed-in project members.
+
+**Author:** Adhurim Thaqi · **Last updated:** 09.12.2026
 
 ---
 
@@ -71,6 +75,7 @@ Legend: ✅ done · 🟡 in progress · ⏳ not started
 | 02.12.2026 | **Inspect mode transitions:** tapping the train flies it off the track onto a turntable with a piece of track, in front of a studio backdrop in the era's colours; closing flies it back to its place on the track |
 | 02.12.2026 | **After the third feedback:** on the turntable the sleepers scroll under the train and its wheels turn, so it looks like it's driving (the "illusion of movement"); A-Frame's VR button removed |
 | 08.12.2026 | **Close-ups and tracking:** pinch to zoom in AR (zooms the camera instead of leaning in, which blurred the picture); continuous focus; the camera restarts after switching apps; tap to focus; a scan guide that shows what to point at; the target is now lost when too few of its points match; two test targets (`?target=test`, `?target=random`); the timeline appears only once the ticket is found (UX stages Scan → Travel in time) and invites the first drag; steadier tracking when zoomed in; sound dropped |
+| 09.12.2026 | **Public site on GitHub Pages:** https://adhurimthaqi.github.io/endless-line/ (repository [AdhurimThaqi/endless-line](https://github.com/AdhurimThaqi/endless-line)) |
 
 ### What comes next
 
@@ -117,14 +122,29 @@ No card at hand? Tap **"No ticket? View in 3D"** on the start screen.
 | `npm run scenery` | Turn the Blender export (`exports/endless-line-track-scenery.glb`) into the app's scenery model |
 | `npm run check:size` | Check the build against the size budgets (trains ≤ 3 MB, each sound ≤ 300 KB, total ≤ 8 MB) |
 
-## Deployment (GitLab Pages)
+## Deployment
+
+### GitHub Pages (public)
+
+**Public URL:** https://adhurimthaqi.github.io/endless-line/ (first deployed 09.12.2026). Anyone can open it, so this is the link for the QR code, the presentation and testers.
+
+Every push to `main` on GitHub ([AdhurimThaqi/endless-line](https://github.com/AdhurimThaqi/endless-line)) runs [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml): unit tests, production build, size budgets, then GitHub's Pages deployment (no `gh-pages` branch; `main` is the only branch). It updates about a minute after the push; the status is under **Actions** on GitHub.
+
+The repository has two remotes, so push to both:
+
+```bash
+git push origin main   # GitLab
+git push github main   # GitHub (redeploys the public site)
+```
+
+### GitLab Pages (members only)
 
 Every push to `main` runs the pipeline in [`.gitlab-ci.yml`](.gitlab-ci.yml) (set up 10.11.2026):
 
 1. **test**: unit tests, production build, size budgets.
 2. **pages**: builds the site and publishes it on GitLab Pages (HTTPS, so the camera works on phones).
 
-**Live URL:** https://im-tech-unfolded-559919.pages.switch.ch/ (first deployed 10.11.2026). It updates a few minutes after each push to `main`; the pipeline status is under **Build → Pipelines** in GitLab.
+**URL:** https://im-tech-unfolded-559919.pages.switch.ch/ (first deployed 10.11.2026; only signed-in project members can open it). It updates a few minutes after each push to `main`; the pipeline status is under **Build → Pipelines** in GitLab.
 
 ## Built with
 
@@ -191,7 +211,7 @@ tests/
 - New ticket artwork (asymmetric, detail everywhere, printed matte) and its compiled tracking target – see [problems and fixes](Documentation/problems-and-fixes.md).
 - Era facts, info texts and the source link – placeholders for now.
 - Phone tests (device-testing.md), including the MindAR filter values, pinch zoom on iPhone (scales the island there) and the test ticket.
-- Share preview image (`og:image`) – can now use the live URL.
+- Share preview image (`og:image`) – can now use the public URL.
 - F4: phone test of the timeline; era light colours in `content.js` are first guesses. The fog tint from the design spec was left out because fog behaves unpredictably at AR scale.
 
 # While testing what i should look for:
