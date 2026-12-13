@@ -4,6 +4,32 @@ What went wrong while testing with the printed ticket, why, and how it was fixed
 
 ---
 
+## 13.12.2026 · New ticket: the flat design was too poor a target
+
+**Problem:** The island flickered and was easily lost. The high-contrast test ticket tracked better but looked bad.
+
+**Cause:** MindAR follows corners and texture. The old ticket (cream background, one big ∞, text, a QR code) gave it only about 12 points to track at arm's length and 8 from further away.
+
+**Fix:** A new ticket built from an illustrated alpine poster, which has small, non-repeating detail almost everywhere (`scripts/make-ticket.py`, artwork `src/assets/targets/ticket-artwork.jpg`). The name tag is the only flat area. The QR code moved out of the ticket onto the page. The ticket keeps its 1542 × 848 shape, so the island sits on it as before. `ticket.png`, `ticket.mind`, `ticket-preview.webp` and `exports/Endless Line - A4.pdf` were rebuilt.
+
+The tracking guard (`src/ar/track-guard.js`) now needs 14 % of the points instead of 20 %. The new ticket has 71 points at the near scale, so 20 % would have meant 15, and leaning in with half the ticket in view keeps only 13–14. `?keepShare=0.2` brings back the old value to compare on a phone. No other tracking value changed.
+
+**Checked:** a synthetic test in headless Chromium using MindAR 1.2.5's own detector and tracker (frames rendered with true perspective plus camera noise, 40 frames per case, same conditions for both tickets):
+
+| Case | Old ticket | New ticket |
+|---|---|---|
+| Arm's length, flat | 40/40 frames, 12 points | 40/40, 44 points |
+| Far away | 40/40, 8 points, visible jitter | 40/40, 38 points, no jitter |
+| Tilted 45° | not found | 40/40 |
+| Rotated 35° | found, then lost | 40/40 |
+| Leaning in, half visible (2 corners) | not found | 40/40 |
+| Dim + noisy | 4/40 | 40/40 |
+| Blur, desk-lamp glare | 40/40 | 40/40 |
+
+Other surfaces matched 0–1 points while the guard needs 10. **Still to do:** test the printed ticket (matte paper) on the demo phone.
+
+---
+
 ## 08.12.2026 · Samsung Internet showed the logo in the wrong colours
 
 **Problem:** On the Samsung phone, the start screen looked different: pure black background, grey rails, dark red sleepers, a darker Start button.

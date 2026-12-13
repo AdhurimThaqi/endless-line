@@ -463,12 +463,13 @@ test.describe('F6 · info card', () => {
     expect(box.height).toBeGreaterThanOrEqual(44);
     await infoButton(page).click();
     await expect(card(page)).toBeVisible();
-    await expect(page.locator('#info-era')).toHaveText('Era 1 / 5 · 1902');
+    await expect(page.locator('#info-era')).toHaveText('Era 1 of 5 · 1902');
     await expect(page.locator('#info-name')).toHaveText('A 3/5');
     await expect(page.locator('#info-next')).toHaveText('Next era → 1919');
-    // Unknown values are left out, not shown empty.
+    await expect(page.locator('#info-speed')).toHaveText('100 km/h');
+    await expect(page.locator('#info-built')).toHaveText('Express trains on the main lines');
+    // Unknown values are left out, not shown empty (the A 3/5 has no nickname).
     await expect(page.locator('#info-nickname')).toBeHidden();
-    await expect(page.locator('#info-speed-row')).toBeHidden();
   });
 
   test('the card follows the era while it is open', async ({ page }) => {
@@ -481,7 +482,7 @@ test.describe('F6 · info card', () => {
       s.dispatchEvent(new Event('input', { bubbles: true }));
     });
     await expect(page.locator('#info-name')).toHaveText('Re 4/4 II');
-    await expect(page.locator('#info-era')).toHaveText('Era 3 / 5 · 1964');
+    await expect(page.locator('#info-era')).toHaveText('Era 3 of 5 · 1964');
   });
 
   test('✕, the backdrop and Escape close it', async ({ page }) => {
@@ -756,8 +757,9 @@ test('no A-Frame VR button in the corner (third feedback)', async ({ page }) => 
 });
 
 test.describe('which ticket AR looks for', () => {
-  for (const [query, file] of [['', /\/ticket-(?!test-)[\w-]+\.mind$/], ['?target=test', /\/ticket-test-[\w-]+\.mind$/]]) {
-    test(`${query || 'default'}: ${query ? 'the high-contrast test ticket' : 'the printed ticket'}`, async ({ page }) => {
+  // Only the printed ticket: the old ?target=test / ?target=random switches are gone.
+  for (const query of ['', '?target=test', '?target=random']) {
+    test(`${query || 'default'}: the printed ticket`, async ({ page }) => {
       await page.addInitScript(() => {
         if (!navigator.mediaDevices) return;
         navigator.mediaDevices.getUserMedia = () => new Promise(() => {}); // camera prompt never answered
@@ -767,7 +769,7 @@ test.describe('which ticket AR looks for', () => {
       await startAr(page).click(LOAD_TIMEOUT);
       await expect
         .poll(() => page.evaluate(() => document.querySelector('a-scene')?.getAttribute('mindar-image')?.imageTargetSrc ?? ''), LOAD_TIMEOUT)
-        .toMatch(file);
+        .toMatch(/\/ticket-[\w-]+\.mind$/);
     });
   }
 });
@@ -843,20 +845,20 @@ test.describe('AR pinch zoom (third feedback: blurry when leaning in)', () => {
 
   test('scan guide: shows what to point at until found, and again when lost', async ({ page }) => {
     await fakeCamera(page, true);
-    await page.goto('/?debug&target=random');
+    await page.goto('/?debug');
     await skipWithoutCamera(page);
     await startAr(page).click(LOAD_TIMEOUT);
     const guide = page.locator('#scan-guide');
     await expect(guide).toBeVisible(LOAD_TIMEOUT);
-    await expect(guide).toContainText('Point your camera at the printed pattern');
-    await expect(guide.locator('.scan-preview')).toHaveAttribute('src', /random-preview.*\.webp/);
+    await expect(guide).toContainText('Point your camera at the ticket');
+    await expect(guide.locator('.scan-preview')).toHaveAttribute('src', /ticket-preview.*\.webp/);
     await expect(page.locator('#hint')).toBeHidden();
 
     const target = '[mindar-image-target]';
     await page.evaluate((t) => document.querySelector(t).emit('targetFound'), target);
     await expect(guide).toBeHidden();
     await page.evaluate((t) => document.querySelector(t).emit('targetLost'), target);
-    await expect(guide).toContainText('Printed pattern lost', { timeout: 3000 });
+    await expect(guide).toContainText('Ticket lost', { timeout: 3000 });
     await expect(guide).toHaveAttribute('data-state', 'lost');
   });
 
@@ -906,7 +908,7 @@ test.describe('AR pinch zoom (third feedback: blurry when leaning in)', () => {
 
   test('the tracker needs more matching points on a detailed target', async ({ page }) => {
     await fakeCamera(page, false);
-    await page.goto('/?debug&target=random');
+    await page.goto('/?debug');
     await skipWithoutCamera(page);
     await startAr(page).click(LOAD_TIMEOUT);
     await expect.poll(() => page.evaluate(() => window.__endless.zoom?.mode), LOAD_TIMEOUT).toBe('island');

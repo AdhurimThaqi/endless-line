@@ -1,12 +1,25 @@
 import { describe, expect, it, vi } from 'vitest';
-import { guardTracker, minTrackedPoints, smoothedFilter, zoomSmoothing } from '../../src/ar/track-guard.js';
+import { guardTracker, minTrackedPoints, readKeepShare, smoothedFilter, zoomSmoothing } from '../../src/ar/track-guard.js';
 
 describe('minTrackedPoints', () => {
-  it('is 20 % of the tracked points, at least MindAR’s 4', () => {
-    expect(minTrackedPoints(16)).toBe(4); // old ticket: unchanged
-    expect(minTrackedPoints(46)).toBe(10); // test ticket
-    expect(minTrackedPoints(57)).toBe(12); // random target
+  it('is 14 % of the tracked points, at least MindAR’s 4', () => {
+    expect(minTrackedPoints(71)).toBe(10); // illustrated ticket, near scale
+    expect(minTrackedPoints(46)).toBe(7); // illustrated ticket, far scale
+    expect(minTrackedPoints(16)).toBe(4);
     expect(minTrackedPoints(0)).toBe(4);
+  });
+
+  it('takes another share when given one', () => {
+    expect(minTrackedPoints(71, 0.2)).toBe(15);
+  });
+});
+
+describe('readKeepShare', () => {
+  it('reads ?keepShare= within 0.05–0.5, else the default', () => {
+    expect(readKeepShare('?keepShare=0.2')).toBe(0.2);
+    expect(readKeepShare('')).toBe(0.14);
+    expect(readKeepShare('?keepShare=2')).toBe(0.14);
+    expect(readKeepShare('?keepShare=abc')).toBe(0.14);
   });
 });
 
@@ -28,7 +41,7 @@ describe('guardTracker', () => {
     const result = controller.tracker.track('input', 'pose', 0);
     expect(result.worldCoords).toEqual([]);
     expect(result.screenCoords).toEqual([]);
-    expect(onPoints).toHaveBeenCalledWith(6, 12);
+    expect(onPoints).toHaveBeenCalledWith(6, 8);
   });
 
   it('passes enough matches through unchanged', () => {

@@ -48,7 +48,7 @@ AFRAME.registerComponent('spike-angle', {
 
 const scene = el('a-scene', {
   'mindar-image': [
-    `imageTargetSrc: ${assetUrl('targets/placeholder.mind')}`,
+    `imageTargetSrc: ${assetUrl('targets/ticket.mind')}`,
     'uiScanning: no',
     'uiLoading: no',
     ...filters,

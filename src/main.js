@@ -16,10 +16,10 @@ import { isTap } from './inspect/view-limits.js';
 import { createTimeline } from './ui/timeline.js';
 import { createTrackingHint, HINTS } from './ui/tracking-hint.js';
 import { createScanGuide } from './ui/scan-guide.js';
-import { guardTracker } from './ar/track-guard.js';
+import { guardTracker, readKeepShare } from './ar/track-guard.js';
 import { readTrackingFilter } from './tracking-filter.js';
 import { readTrainScale } from './train-scale.js';
-import { readTarget } from './target-choice.js';
+import { TARGET } from './target-choice.js';
 import { createCameraZoom, focusPoint, zoomLabel } from './ar/camera-zoom.js';
 import { watchCameraShape } from './ar/camera-shape.js';
 import {
@@ -35,8 +35,6 @@ import {
 
 // The printed ticket card (the area inside the dashed line on "Endless Line - A4.pdf").
 // ticket.png is the source image; ticket.mind was compiled from it with MindAR 1.2.5.
-// ?target=test: the high-contrast test ticket instead (src/target-choice.js).
-const TARGET = readTarget(location.search);
 const MODELS = eras.map((era) => assetUrl(era.model));
 const MOODS = eras.map((era) => era.mood.saturation);
 const TONES = eras.map((era) => era.mood.tone);
@@ -116,9 +114,22 @@ function watchTaps(s) {
     const up = { x: event.clientX, y: event.clientY, t: event.timeStamp };
     if (!down || !isTap(down, up) || inspect.isOpen || card.isOpen) return;
     down = null;
-    if (hitsTrain(s, event)) inspect.open();
-    else if (s.dataset.mode === 'ar') focusHere(s, event);
+    if (hitsTrain(s, event)) {
+      tapRipple(event.clientX, event.clientY);
+      navigator.vibrate?.(8); // a light tick on Android; iPhone ignores it
+      inspect.open();
+    } else if (s.dataset.mode === 'ar') focusHere(s, event);
   });
+}
+
+/** A short ripple where the train was tapped (ui.css .tap-ripple). */
+function tapRipple(x, y) {
+  const ripple = document.createElement('span');
+  ripple.className = 'tap-ripple';
+  ripple.style.left = `${x}px`;
+  ripple.style.top = `${y}px`;
+  hud.append(ripple);
+  setTimeout(() => ripple.remove(), 800);
 }
 
 /** AR: tap to focus the camera there, like the camera app. */
@@ -267,6 +278,7 @@ function startAr() {
     guardTracker(scene.systems['mindar-image-system'].controller, {
       onPoints: DEBUG ? showPoints : undefined,
       zoom: () => (zoom ? zoom.value / zoom.range.min : 1), // steadier when zoomed in
+      keepShare: readKeepShare(location.search),
     });
     // A new camera stream each (re)start: ask it for focus and the zoom again.
     zoom.attach(scene.systems['mindar-image-system'].video?.srcObject?.getVideoTracks?.()[0]);

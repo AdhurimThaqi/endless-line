@@ -804,8 +804,22 @@ body.is-xr {
 .sheet-backdrop {
   position: absolute;
   inset: 0;
-  background: rgb(0 0 0 / 0.45);
+  background: rgb(8 10 18 / 0.5);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
   pointer-events: auto;
+  opacity: 0;
+  transition: opacity 320ms ease;
+}
+
+.sheet-backdrop.is-open {
+  opacity: 1;
+}
+
+.sheet-backdrop.is-closing {
+  opacity: 0;
+  transition-duration: 240ms;
+  pointer-events: none;
 }
 
 .sheet {
@@ -822,15 +836,43 @@ body.is-xr {
   color: var(--text-color);
   font-size: 1rem;
   pointer-events: auto;
-  transform: translate(-50%, 0);
-  transition: transform 0.25s ease-out;
+  /* Enters from below with a soft, slightly springy settle; leaves faster (src/ui/info-card.js). */
+  transform: translate(-50%, 100%);
+  transition: transform 480ms cubic-bezier(0.22, 1.2, 0.36, 1);
 }
 
-.sheet.is-entering {
+.sheet.is-open {
+  transform: translate(-50%, 0);
+}
+
+.sheet.is-closing {
   transform: translate(-50%, 100%);
+  transition: transform 260ms cubic-bezier(0.55, 0, 0.75, 0.3);
+  pointer-events: none;
+}
+
+/* The card's lines fade up one after another as it arrives. */
+.sheet.is-open > :not(.sheet-close) {
+  animation: sheet-line 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.sheet.is-open > :nth-child(2) { animation-delay: 90ms; }
+.sheet.is-open > :nth-child(3) { animation-delay: 130ms; }
+.sheet.is-open > :nth-child(4) { animation-delay: 170ms; }
+.sheet.is-open > :nth-child(5) { animation-delay: 210ms; }
+.sheet.is-open > :nth-child(6) { animation-delay: 250ms; }
+.sheet.is-open > :nth-child(7) { animation-delay: 290ms; }
+.sheet.is-open > :nth-child(n + 8) { animation-delay: 330ms; }
+
+@keyframes sheet-line {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
 }
 
 .sheet-close {
+  z-index: 1; /* above the card's lines, which animate in their own layers */
   position: absolute;
   top: 10px;
   right: 10px;
@@ -911,8 +953,60 @@ body.is-xr {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sheet {
+  .sheet,
+  .sheet.is-closing,
+  .sheet-backdrop {
     transition: none;
+  }
+
+  .sheet.is-open > * {
+    animation: none;
+  }
+}
+
+/* Tap on the train: a ripple where the finger was, just before it flies to the turntable. */
+.tap-ripple {
+  position: absolute;
+  width: 84px;
+  height: 84px;
+  margin: -42px 0 0 -42px;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.tap-ripple::before,
+.tap-ripple::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid var(--main-text-color);
+  animation: tap-ripple 620ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+
+.tap-ripple::before {
+  background: radial-gradient(circle, rgb(255 248 236 / 0.35), transparent 65%);
+}
+
+.tap-ripple::after {
+  border-color: rgb(255 248 236 / 0.8);
+  animation-delay: 90ms;
+}
+
+@keyframes tap-ripple {
+  from {
+    opacity: 1;
+    transform: scale(0.2);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tap-ripple {
+    display: none;
   }
 }
 
@@ -920,6 +1014,7 @@ body.is-xr {
 .inspect {
   position: absolute;
   inset: 0;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -928,6 +1023,33 @@ body.is-xr {
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+}
+
+/* A soft spotlight: the edges darken while the train lands, so the eye goes to it. */
+.inspect::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(ellipse 75% 60% at 50% 52%, transparent 55%, rgb(5 7 12 / 0.55));
+  pointer-events: none;
+  animation: inspect-vignette 700ms 120ms ease both;
+}
+
+.inspect.is-leaving::before {
+  animation: inspect-leave-fade 300ms ease forwards;
+}
+
+@keyframes inspect-vignette {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes inspect-leave-fade {
+  to {
+    opacity: 0;
+  }
 }
 
 .inspect-head {
@@ -1019,7 +1141,9 @@ body.is-xr {
   .inspect:not([hidden]) .inspect-head,
   .inspect:not([hidden]) .inspect-hint,
   .inspect.is-leaving .inspect-head,
-  .inspect.is-leaving .inspect-hint {
+  .inspect.is-leaving .inspect-hint,
+  .inspect::before,
+  .inspect.is-leaving::before {
     animation: none;
   }
 }

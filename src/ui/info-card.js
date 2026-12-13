@@ -10,7 +10,7 @@ export function cardFields(eras, index) {
   const era = eras[index];
   const isLast = index === eras.length - 1;
   return {
-    eraLine: `Era ${index + 1} / ${eras.length} · ${era.year}`,
+    eraLine: `Era ${index + 1} of ${eras.length} · ${era.year}`,
     name: era.name,
     nickname: era.nickname ?? null,
     topSpeed: era.topSpeedKmh == null ? null : `${era.topSpeedKmh} km/h`,
@@ -32,6 +32,9 @@ export function createInfoCard({ eras, state, sourceUrl, onLookCloser }) {
   const opener = $('info-open');
   let isOpen = false;
   let returnFocus = opener;
+  let hideTimer = 0;
+  const CLOSE_MS = 260; // matches .sheet.is-closing in ui.css
+  const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
   function setText(id, text, rowId = id) {
     $(id).textContent = text ?? '';
@@ -65,18 +68,35 @@ export function createInfoCard({ eras, state, sourceUrl, onLookCloser }) {
       const active = document.activeElement;
       returnFocus = active instanceof HTMLElement && active !== document.body ? active : opener;
       render(state.index);
+      clearTimeout(hideTimer); // reopened while still sliding away
+      sheet.classList.remove('is-closing');
+      backdrop.classList.remove('is-closing');
       backdrop.hidden = false;
       sheet.hidden = false;
-      sheet.classList.add('is-entering');
-      sheet.getBoundingClientRect(); // start the slide-in from below
-      sheet.classList.remove('is-entering');
-      $('info-close').focus();
+      // Restart the entrance (slide up, backdrop fade, lines one after another): ui.css.
+      sheet.classList.remove('is-open');
+      backdrop.classList.remove('is-open');
+      sheet.getBoundingClientRect();
+      sheet.classList.add('is-open');
+      backdrop.classList.add('is-open');
+      $('info-close').focus({ preventScroll: true });
     },
     close() {
       if (!isOpen) return;
       isOpen = false;
-      sheet.hidden = true;
-      backdrop.hidden = true;
+      // Slide away, then hide (at once with "reduce motion").
+      sheet.classList.remove('is-open');
+      backdrop.classList.remove('is-open');
+      sheet.classList.add('is-closing');
+      backdrop.classList.add('is-closing');
+      const hide = () => {
+        sheet.hidden = true;
+        backdrop.hidden = true;
+        sheet.classList.remove('is-closing');
+        backdrop.classList.remove('is-closing');
+      };
+      if (reducedMotion()) hide();
+      else hideTimer = setTimeout(hide, CLOSE_MS);
       if (returnFocus?.isConnected && !returnFocus.closest('[hidden]')) returnFocus.focus();
     },
   };

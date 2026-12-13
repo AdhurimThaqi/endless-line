@@ -38,15 +38,17 @@ Devices:
 | "Ticket lost" hint after 1 s | | | | |
 | ≥ 30 FPS (`?debug`) | | | | |
 
-**Test targets (`?target=test` / `?target=random`, printed from `exports/`, matte):** compare in the same spot and light.
+**Illustrated ticket (13.12.2026, the only target now; print `exports/Endless Line - A4.pdf` at 100 %, matte).** The guard share can be compared with `?keepShare=0.2` (default 0.14), one change at a time, same spot and light.
 
-| Check | Normal ticket | Test ticket | Random | Date | Notes |
-|---|---|---|---|---|---|
-| Recognised within 2 s (30–40 cm) | | | | | |
-| Stays when leaning in to ~15 cm (each corner) | | | | | |
-| Stays when tilted ~45° | | | | | |
-| Under a desk lamp (glare) | | | | | |
-| Dim room | | | | | |
+| Check | iPhone (Safari) | Android (Chrome) | Date | Notes |
+|---|---|---|---|---|
+| Recognised within 2 s (30–40 cm) | | | | |
+| Stays when leaning in to ~15 cm (each corner) | | | | |
+| Stays when tilted ~45° | | | | |
+| Under a desk lamp (glare) | | | | |
+| Dim room | | | | |
+| Old printed ticket is **not** recognised | | | | |
+| Island disappears within ~1 s when moved off the ticket | | | | |
 
 ## F4 · Timeline
 

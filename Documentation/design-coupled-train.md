@@ -8,7 +8,7 @@
 
 ## 1. Why
 
-Watching the timeline should make people *feel* 124 years of Swiss rail: nostalgia for the old engines, a sense of time moving on, a bit of joy, and motion that is smooth enough to feel crafted. Today the timeline swaps one train for the next; history replaces itself. With the coupled train, history **adds up**: every era stays on the track and the next one couples in front.
+Watching the timeline should make people *feel* 117 years of Swiss rail: nostalgia for the old engines, a sense of time moving on, a bit of joy, and motion that is smooth enough to feel crafted. Today the timeline swaps one train for the next; history replaces itself. With the coupled train, history **adds up**: every era stays on the track and the next one couples in front.
 
 ## 2. What the visitor sees
 

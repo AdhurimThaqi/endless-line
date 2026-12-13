@@ -28,6 +28,14 @@ describe('content', () => {
     }
   });
 
+  it('every era has a top speed, a use and no placeholder text', () => {
+    for (const e of eras) {
+      expect(e.topSpeedKmh, e.id).toBeGreaterThan(0);
+      expect(e.builtFor, e.id).toMatch(/\S/);
+      expect(`${e.builtFor} ${e.fact}`, e.id).not.toMatch(/placeholder/i);
+    }
+  });
+
   it('colour mood goes from sepia to full colour', () => {
     const saturations = eras.map((e) => e.mood.saturation);
     expect(saturations).toEqual([...saturations].sort((a, b) => a - b));
