@@ -1,7 +1,8 @@
 // Era data and info card texts: the single source for both AR and 3D mode.
 // Names and years come from the proposal. Facts, top speeds and "built for" checked on 13.12.2026
 // against Wikipedia (SBB A 3/5, Ce 6/8 II, Re 420, Re 460, RABe 501), ASME's Krokodil landmark
-// page, Stadler and SBB. Top speed = the speed allowed in service.
+// page, Stadler and SBB. topSpeedKmh = the speed allowed in service (the card says so), not what
+// the engine could do: the Re 460 can reach 230 km/h but is allowed 200.
 // mood.saturation drives the colour mood: old photo (0) → full colour (1).
 // mood.tone is the old photo's tint: black and white (0) → sepia (1). 1902 is black and white.
 // mood.light is the main light's colour: warm lamp-light in the old eras, neutral today.

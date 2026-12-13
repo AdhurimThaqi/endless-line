@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { LANDMARKS, PINS, ROAD, carX, clearedByLandmark, landmarkShown, pinOfEra } from '../../src/scenery/landmarks.js';
+import {
+  LANDMARKS,
+  PINS,
+  ROAD,
+  carDistance,
+  clearedByLandmark,
+  distanceToRoad,
+  landmarkShown,
+  pinOfEra,
+  roadPath,
+} from '../../src/scenery/landmarks.js';
 
 const byId = (id) => LANDMARKS.find((l) => l.id === id);
 const shownIn = (era) => LANDMARKS.filter((l) => landmarkShown(l, era)).map((l) => l.id);
@@ -40,20 +50,69 @@ describe('landmarks', () => {
   });
 
   it('clears a band along the road from 1964', () => {
-    expect(clearedByLandmark([-0.3, 0.29], 1)).toBe(false);
-    expect(clearedByLandmark([-0.3, 0.29], 2)).toBe(true);
-    expect(clearedByLandmark([-0.3, 0.2], 2)).toBe(false);
+    expect(clearedByLandmark([-0.3, 0.224], 1)).toBe(false);
+    expect(clearedByLandmark([-0.3, 0.224], 2)).toBe(true);
+    expect(clearedByLandmark([-0.3, 0.15], 2)).toBe(false);
   });
 
-  it('cars stay on the road and wrap round', () => {
+  it('the road stays on the flat top, off the rim at the ticket edge, and passes the chalets', () => {
+    const path = roadPath();
+    for (const [x, z] of path.points) {
+      expect(Math.abs(z), `z at x=${x.toFixed(2)}`).toBeLessThanOrEqual(0.255);
+      expect(Math.abs(x)).toBeLessThanOrEqual(0.46);
+    }
+    for (const chalet of [[-0.06, 0.245], [0.02, 0.235]]) {
+      expect(distanceToRoad(chalet)).toBeGreaterThan(ROAD.width / 2 + 0.02);
+    }
+  });
+
+  it('walks the road evenly', () => {
+    const path = roadPath();
+    const a = path.at(0.1);
+    const b = path.at(0.11);
+    expect(Math.hypot(b.x - a.x, b.z - a.z)).toBeCloseTo(0.01, 3);
+    expect(Math.hypot(a.dx, a.dz)).toBeCloseTo(1, 5);
+  });
+
+  it('cars stay on the road and wrap round, the two lanes in opposite directions', () => {
+    const { length } = roadPath();
     for (const t of [0, 3.3, 17, 120]) {
       for (const lane of [0, 1]) {
-        const x = carX(t, 0.3, lane);
-        expect(x).toBeGreaterThanOrEqual(ROAD.from);
-        expect(x).toBeLessThanOrEqual(ROAD.to);
+        const d = carDistance(t, 0.3, lane, length);
+        expect(d).toBeGreaterThanOrEqual(0);
+        expect(d).toBeLessThanOrEqual(length);
       }
     }
-    expect(carX(1, 0, 0)).toBeGreaterThan(carX(0, 0, 0)); // lane 0 drives right
-    expect(carX(1, 0, 1)).toBeLessThan(carX(0.5, 0, 1)); // lane 1 drives left
+    expect(carDistance(1, 0.1, 0, length)).toBeGreaterThan(carDistance(0, 0.1, 0, length));
+    expect(carDistance(1, 0.1, 1, length)).toBeLessThan(carDistance(0, 0.1, 1, length));
+  });
+
+  it('the playground stands between the 1992 blocks, in 2019 only', () => {
+    expect(shownIn(3)).not.toContain('playground');
+    expect(shownIn(4)).toContain('playground');
+    const ground = byId('playground').at;
+    for (const block of LANDMARKS.filter((l) => l.kind === 'block')) {
+      expect(Math.hypot(block.at[0] - ground[0], block.at[1] - ground[1])).toBeGreaterThan(0.06);
+    }
+  });
+  it('the petrol station becomes a charging station in 2019, in the same place', () => {
+    expect(shownIn(2)).toContain('fuel');
+    expect(shownIn(4)).not.toContain('fuel');
+    expect(shownIn(4)).toContain('charging');
+    expect(byId('charging').at).toEqual(byId('fuel').at);
+  });
+
+  it('there is always exactly one boat on the lake, and the meadow gives way to the road', () => {
+    for (let era = 0; era < 5; era++) {
+      expect(shownIn(era).filter((id) => id.startsWith('boat-')), `era ${era}`).toHaveLength(1);
+    }
+    expect(shownIn(1)).toContain('meadow');
+    expect(shownIn(2)).not.toContain('meadow');
+  });
+
+  it('roadside buildings keep off the road', () => {
+    for (const id of ['fuel', 'station-new', 'station-old', 'playground']) {
+      expect(distanceToRoad(byId(id).at), id).toBeGreaterThan(0.025);
+    }
   });
 });

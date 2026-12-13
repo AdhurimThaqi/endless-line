@@ -8,7 +8,7 @@
 //   rise    true: grows upwards out of the ground (buildings, towers); false: grows in place
 //   animate (seconds) => void, for moving parts (cars, rotor blades)
 
-import { ROAD, carX } from './landmarks.js';
+import { LAKE, ROAD, carDistance, roadPath } from './landmarks.js';
 
 export const COLORS = {
   wood: '#895a37',
@@ -24,7 +24,33 @@ export const COLORS = {
   red: '#d52b1e',
   solar: '#1f3b63',
   lamp: '#ffd98a',
+  stone: '#a59d8f',
+  tunnel: '#15181c',
+  yellow: '#e0a93b',
+  blue: '#3a6ea5',
+  grass: '#6f9a45',
+  hay: '#cfa94f',
+  concrete: '#b9b6ae',
+  green: '#4caf6a',
 };
+
+const LIFT = 0.0012; // road surface above the grass
+const TUNNEL = 0.022; // length of road inside each tunnel
+
+/** Puts a vehicle (long side along local x) at distance d on the road, on its lane's side. */
+function driveOnRoad(vehicle, path, ground, d, lane) {
+  const snap = (v) => Math.round(v * 400) / 400; // reuse cached ground samples
+  const p = path.at(d);
+  const side = lane === 0 ? 1 : -1; // drive on the right
+  const x = p.x - p.dz * 0.0052 * side;
+  const z = p.z + p.dx * 0.0052 * side;
+  const ahead = path.at(d + 0.006 * side);
+  const behind = path.at(d - 0.006 * side);
+  const rise = ground(snap(ahead.x), snap(ahead.z)) - ground(snap(behind.x), snap(behind.z));
+  vehicle.position.set(x, ground(snap(x), snap(z)) + LIFT, z);
+  vehicle.rotation.set(0, Math.atan2(-p.dz * side, p.dx * side), Math.atan2(rise, 0.012), 'YXZ');
+  vehicle.visible = d > TUNNEL * 0.75 && d < path.length - TUNNEL * 0.75; // hidden in the tunnels
+}
 
 export const BLOCK_HEIGHTS = { 'block-1': 0.085, 'block-2': 0.06, 'block-3': 0.07, 'block-4': 0.095 };
 
@@ -188,42 +214,77 @@ const BUILDERS = {
     return { group: group(hall, pipe, ...anchors, ledge, pylon), top: 0.06, rise: true };
   },
 
-  road({ box, group }, landmark, { ground }) {
-    const z0 = landmark.at[1];
-    const base = ground(landmark.at[0], z0);
+  road({ box, group, material, THREE }, _landmark, { ground }) {
+    const path = roadPath();
     const half = ROAD.width / 2;
-    /** Height and sideways tilt of the ground under the road at x (the island's rim slopes). */
-    const lie = (x, z = z0) => {
-      const back = ground(x, z - half);
-      const front = ground(x, z + half);
-      return { y: (back + front) / 2 - base, tilt: Math.atan2(front - back, ROAD.width) };
+    const lift = LIFT;
+    const step = 0.006;
+    const count = Math.ceil(path.length / step);
+    /** A strip of the given half-width along the road, hugging the ground. */
+    const strip = (from, to, w, y, color, skip) => {
+      const positions = [];
+      for (let i = 0; i < count; i++) {
+        const d0 = (i / count) * path.length;
+        const d1 = ((i + 1) / count) * path.length;
+        if (d0 < from || d1 > to || skip?.(d0)) continue;
+        const quad = [d0, d1].flatMap((d) => {
+          const p = path.at(d);
+          const nx = -p.dz;
+          const nz = p.dx;
+          return [-1, 1].map((side) => {
+            const x = p.x + nx * w * side;
+            const z = p.z + nz * w * side;
+            return [x, ground(x, z) + y, z];
+          });
+        });
+        const [a0, a1, b0, b1] = quad; // a: near end, b: far end; 0: left, 1: right
+        positions.push(...a0, ...a1, ...b0, ...a1, ...b1, ...b0); // facing up
+      }
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geometry.computeVertexNormals();
+      return new THREE.Mesh(geometry, material(color));
     };
-    const g = group();
-    const segments = 12;
-    const span = (ROAD.to - ROAD.from) / segments;
-    for (let i = 0; i < segments; i++) {
-      const x = ROAD.from + span * (i + 0.5);
-      const { y, tilt } = lie(x);
-      const piece = group(
-        box(span + 0.002, 0.003, ROAD.width, COLORS.asphalt, 0, -0.0012, 0),
-        box(span * 0.45, 0.0006, 0.0014, COLORS.white, 0, 0.0018, 0),
+    const inside = TUNNEL;
+    const g = group(
+      strip(0, path.length, half, lift, COLORS.asphalt),
+      // Dashed centre line, kept out of the tunnels.
+      strip(inside, path.length - inside, 0.0007, lift + 0.0003, COLORS.white, (d) => d % 0.03 > 0.016),
+    );
+    // A tunnel portal at each end, set into a rocky knoll in the corner hills.
+    for (const end of [0, path.length]) {
+      const p = path.at(end === 0 ? 0.004 : end - 0.004);
+      const facing = end === 0 ? 1 : -1; // portal faces along the road, towards the island
+      const portal = group(
+        box(0.036, 0.024, 0.006, COLORS.stone, 0, -0.002, 0),
+        box(0.022, 0.016, 0.0065, COLORS.tunnel, 0, -0.002, 0.0004), // the dark opening
+        box(0.04, 0.003, 0.008, COLORS.rock, 0, 0.021, 0), // coping
       );
-      piece.position.set(x, y, 0);
-      piece.rotation.x = tilt;
-      g.add(piece);
+      const knoll = new THREE.Mesh(new THREE.DodecahedronGeometry(0.03, 0), material(COLORS.rock));
+      knoll.scale.set(1.1, 0.75, 1);
+      knoll.position.set(0, 0.004, -0.031);
+      const cap = new THREE.Mesh(new THREE.DodecahedronGeometry(0.022, 0), material(COLORS.grass));
+      cap.scale.set(1.15, 0.5, 1);
+      cap.position.set(0, 0.024, -0.026);
+      const mouth = group(portal, knoll, cap);
+      // The portal's front (local +z) looks along the road onto the island; the knoll is behind it.
+      mouth.rotation.y = Math.atan2(p.dx * facing, p.dz * facing);
+      mouth.position.set(p.x, ground(p.x, p.z), p.z);
+      g.add(mouth);
     }
-    // Cars: two lanes, opposite directions.
+    // Cars: two lanes, opposite directions; they come out of one tunnel and drive into the other.
     const cars = [
       { color: COLORS.red, lane: 0, offset: 0 },
-      { color: '#f2c14e', lane: 0, offset: 0.45 },
-      { color: '#3a6ea5', lane: 1, offset: 0.2 },
-      { color: COLORS.white, lane: 1, offset: 0.7 },
+      { color: COLORS.yellow, lane: 0, offset: 0.52 },
+      { color: COLORS.blue, lane: 1, offset: 0.23 },
+      { color: COLORS.white, lane: 1, offset: 0.74 },
     ].map((c) => {
-      const car = group(
-        box(0.016, 0.005, 0.008, c.color, 0, 0.0015),
-        box(0.008, 0.0045, 0.007, c.color, -0.0015, 0.0065),
-        box(0.0085, 0.003, 0.0072, COLORS.window, -0.0015, 0.007),
+      const body = group(
+        box(0.015, 0.0045, 0.0075, c.color, 0, 0.0012),
+        box(0.008, 0.004, 0.0068, c.color, -0.0012, 0.0057),
+        box(0.0084, 0.0026, 0.007, COLORS.window, -0.0012, 0.0062),
       );
+      const car = group(body);
       car.userData = { ...c, moving: true };
       g.add(car);
       return car;
@@ -231,30 +292,225 @@ const BUILDERS = {
     const animate = (seconds) => {
       for (const car of cars) {
         const { lane, offset } = car.userData;
-        const x = carX(seconds, offset, lane);
-        const dz = lane === 0 ? 0.0055 : -0.0055;
-        const { y, tilt } = lie(Math.round(x * 100) / 100); // cached ground samples
-        car.position.set(x, y + Math.tan(tilt) * dz, dz);
-        car.rotation.set(tilt, lane === 0 ? 0 : Math.PI, 0, 'YXZ');
-        // Shrink away at the ends of the road instead of popping.
-        const edge = Math.min(x - ROAD.from, ROAD.to - x);
-        car.scale.setScalar(Math.min(1, Math.max(0.0001, edge / 0.03)));
+        driveOnRoad(car, path, ground, carDistance(seconds, offset, lane, path.length), lane);
       }
     };
     animate(0);
-    return { group: g, top: 0.03, rise: false, animate };
+    return { group: g, top: 0.03, rise: true, animate, absolute: true }; // rises out of the ground
   },
 
-  lamps({ box, group }, landmark, { ground }) {
-    const z0 = landmark.at[1];
+  lamps({ box, group }, _landmark, { ground, landmarks }) {
+    // Street lamps on the track side of the road, every 0.1, but not in front of the station.
+    const path = roadPath();
+    const station = landmarks.find((l) => l.id === 'station-new')?.at ?? [0, 0];
     const g = group();
-    for (let x = -0.38; x <= 0.39; x += 0.127) {
-      const y = ground(x, z0 - 0.016) - ground(landmark.at[0], z0);
-      g.add(box(0.0016, 0.024, 0.0016, COLORS.steel, x, y, -0.016));
-      g.add(box(0.006, 0.0014, 0.0016, COLORS.steel, x, y + 0.024, -0.0135));
-      g.add(box(0.004, 0.002, 0.003, COLORS.lamp, x, y + 0.022, -0.0115, { emissive: COLORS.lamp, emissiveIntensity: 0.6 }));
+    for (let d = 0.06; d < path.length - 0.05; d += 0.1) {
+      const p = path.at(d);
+      const x = p.x + p.dz * 0.016;
+      const z = p.z - p.dx * 0.016;
+      if (Math.hypot(x - station[0], z - station[1]) < 0.06) continue;
+      const y = ground(x, z);
+      const lamp = group(
+        box(0.0016, 0.024, 0.0016, COLORS.steel, 0, 0, 0),
+        box(0.0016, 0.0014, 0.006, COLORS.steel, 0, 0.024, 0.0025),
+        box(0.003, 0.002, 0.004, COLORS.lamp, 0, 0.0222, 0.0045, { emissive: COLORS.lamp, emissiveIntensity: 0.6 }),
+      );
+      lamp.position.set(x, y, z);
+      lamp.rotation.y = Math.atan2(-p.dz, p.dx); // arm reaches over the road
+      g.add(lamp);
     }
+    return { group: g, top: 0.03, rise: true, absolute: true };
+  },
+
+  playground({ box, cylinder, group, THREE }, landmark) {
+    // Between the blocks: a sandpit with a swing, a slide, a seesaw and a bench.
+    const sand = group(
+      box(0.058, 0.0016, 0.04, COLORS.sand, 0, 0, 0),
+      box(0.06, 0.0028, 0.0016, COLORS.wood, 0, 0, -0.0208),
+      box(0.06, 0.0028, 0.0016, COLORS.wood, 0, 0, 0.0208),
+      box(0.0016, 0.0028, 0.04, COLORS.wood, -0.0298, 0, 0),
+      box(0.0016, 0.0028, 0.04, COLORS.wood, 0.0298, 0, 0),
+    );
+    // Swing: an A-frame at each end, a top bar, two seats on chains.
+    const swing = group();
+    for (const x of [-0.011, 0.011]) {
+      for (const lean of [-1, 1]) {
+        const leg = box(0.0012, 0.019, 0.0012, COLORS.red, 0, 0, 0);
+        leg.position.set(x, 0, lean * 0.0035);
+        leg.rotation.x = lean * -0.19;
+        swing.add(leg);
+      }
+    }
+    swing.add(box(0.024, 0.0012, 0.0012, COLORS.red, 0, 0.0182, 0));
+    const seats = [-0.005, 0.005].map((x) => {
+      const seat = group(
+        box(0.0004, 0.012, 0.0004, COLORS.steel, -0.0015, -0.0125, 0),
+        box(0.0004, 0.012, 0.0004, COLORS.steel, 0.0015, -0.0125, 0),
+        box(0.0042, 0.0008, 0.0026, COLORS.woodDark, 0, -0.0133, 0),
+      );
+      seat.position.set(x, 0.0182, 0);
+      seat.userData.moving = true;
+      swing.add(seat);
+      return seat;
+    });
+    swing.position.set(-0.016, 0.0016, -0.008);
+    // Slide: a ladder up to a little platform, and the chute down.
+    const slide = group(
+      box(0.0012, 0.013, 0.0012, COLORS.steel, -0.003, 0, -0.003),
+      box(0.0012, 0.013, 0.0012, COLORS.steel, 0.003, 0, -0.003),
+      box(0.0012, 0.013, 0.0012, COLORS.steel, -0.003, 0, 0.003),
+      box(0.0012, 0.013, 0.0012, COLORS.steel, 0.003, 0, 0.003),
+      box(0.0075, 0.0012, 0.0075, COLORS.yellow, 0, 0.013, 0),
+      box(0.0075, 0.004, 0.0008, COLORS.yellow, 0, 0.0142, -0.0035),
+    );
+    const chute = box(0.0055, 0.0008, 0.019, COLORS.blue, 0, 0, 0);
+    chute.position.set(0, 0.0065, 0.0115);
+    chute.rotation.x = 0.62;
+    slide.add(chute);
+    slide.position.set(0.014, 0.0016, -0.006);
+    // Seesaw.
+    const seesaw = group(
+      box(0.002, 0.0035, 0.0025, COLORS.steel, 0, 0, 0),
+      box(0.02, 0.001, 0.0028, COLORS.yellow, 0, 0.0035, 0),
+    );
+    seesaw.children[1].rotation.z = 0.14;
+    seesaw.position.set(0.005, 0.0016, 0.012);
+    // Bench outside the sandpit, and a young tree.
+    const bench = group(
+      box(0.012, 0.0008, 0.003, COLORS.wood, 0, 0.0028, 0),
+      box(0.012, 0.0028, 0.0006, COLORS.wood, 0, 0.0036, -0.0014),
+      box(0.0008, 0.0028, 0.0026, COLORS.steel, -0.005, 0, 0),
+      box(0.0008, 0.0028, 0.0026, COLORS.steel, 0.005, 0, 0),
+    );
+    bench.position.set(-0.014, 0, 0.0265);
+    const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(0.0075, 0), swing.children[0].material.clone());
+    crown.material.color.set(COLORS.grass);
+    crown.position.set(0.0, 0.014, 0);
+    const tree = group(cylinder(0.0008, 0.0012, 0.009, COLORS.woodDark), crown);
+    tree.position.set(0.033, 0, 0.022);
+    const g = group(sand, swing, slide, seesaw, bench, tree);
+    g.rotation.y = ((landmark.turn ?? 0) * Math.PI) / 180;
+    // The swings sway a little, out of step, as if someone just jumped off.
+    const animate = (seconds) => {
+      seats.forEach((seat, i) => {
+        seat.rotation.x = Math.sin(seconds * 2.1 + i * 1.7) * (0.12 + 0.06 * i);
+      });
+    };
+    animate(0);
+    return { group: g, top: 0.04, rise: true, animate };
+  },
+
+  bus({ box, group }, _landmark, { ground }) {
+    // A regional bus joins the cars, slower than them.
+    const path = roadPath();
+    const body = group(
+      box(0.03, 0.0085, 0.0085, COLORS.white, 0, 0.0014),
+      box(0.03, 0.0022, 0.0087, COLORS.red, 0, 0.0014), // red skirt
+      box(0.026, 0.003, 0.0088, COLORS.window, -0.001, 0.0058), // window band
+      box(0.0006, 0.0052, 0.0072, COLORS.window, 0.0151, 0.0036), // windscreen
+      box(0.028, 0.0008, 0.0078, COLORS.rock, 0, 0.0099), // roof
+    );
+    const bus = group(body);
+    bus.userData.moving = true;
+    const animate = (seconds) => {
+      driveOnRoad(bus, path, ground, carDistance(seconds, 0.35, 0, path.length, 0.035), 0);
+    };
+    animate(0);
+    return { group: group(bus), top: 0.03, rise: true, animate, absolute: true };
+  },
+
+  meadow({ box, cylinder, roof, group, THREE }, landmark, { ground }) {
+    // A fenced hay meadow with haystacks and a small barn: farmland the valley later builds on.
+    const [ax, az] = landmark.at;
+    const base = ground(ax, az);
+    const h = (x, z) => ground(ax + x, az + z) - base;
+    const hx = 0.028;
+    const hz = 0.045;
+    const g = group();
+    // Split-rail fence round the meadow: posts on the ground, two rails between each pair.
+    const corners = [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]];
+    corners.forEach(([x0, z0], i) => {
+      const [x1, z1] = corners[(i + 1) % 4];
+      const length = Math.hypot(x1 - x0, z1 - z0);
+      const n = Math.max(2, Math.round(length / 0.012));
+      for (let k = 0; k < n; k++) {
+        const t0 = k / n;
+        const t1 = (k + 1) / n;
+        const px = x0 + (x1 - x0) * t0;
+        const pz = z0 + (z1 - z0) * t0;
+        const qx = x0 + (x1 - x0) * t1;
+        const qz = z0 + (z1 - z0) * t1;
+        if (i === 3 && k === Math.floor(n / 2)) continue; // a gate gap on the side facing the track
+        g.add(box(0.0012, 0.0055, 0.0012, COLORS.woodDark, px, h(px, pz), pz));
+        for (const y of [0.0022, 0.0042]) {
+          const rail = box(length / n, 0.0007, 0.0007, COLORS.wood, 0, 0, 0);
+          rail.position.set((px + qx) / 2, (h(px, pz) + h(qx, qz)) / 2 + y, (pz + qz) / 2);
+          rail.rotation.y = -Math.atan2(qz - pz, qx - px);
+          g.add(rail);
+        }
+      }
+    });
+    // Haystacks: a round stack with a pointed top, in loose rows.
+    for (const [x, z, s] of [[-0.012, -0.026, 1], [0.008, -0.03, 0.85], [-0.006, -0.004, 1.1], [0.014, 0.002, 0.9], [-0.01, 0.022, 0.95], [0.01, 0.026, 1]]) {
+      const stack = group(
+        cylinder(0.0045 * s, 0.0052 * s, 0.005 * s, COLORS.hay, 0, 0, 0, 7),
+        new THREE.Mesh(new THREE.ConeGeometry(0.0046 * s, 0.0055 * s, 7), new THREE.MeshStandardMaterial({ color: COLORS.hay, roughness: 0.9, flatShading: true })),
+      );
+      stack.children[1].position.y = 0.005 * s + 0.00275 * s;
+      stack.position.set(x, h(x, z), z);
+      stack.rotation.y = x * 300;
+      g.add(stack);
+    }
+    // A hay barn in the back corner.
+    const barn = group(box(0.016, 0.01, 0.012, COLORS.wood), roof(0.018, 0.007, 0.015, COLORS.woodDark, 0, 0.01, 0));
+    barn.position.set(0.0, h(0, -0.052), -0.052);
+    g.add(barn);
     return { group: g, top: 0.03, rise: true };
+  },
+
+  boat({ box, group, THREE }, landmark) {
+    // Drifts slowly round the lake. Rowing boat until 1964, then a small sailing boat.
+    const sail = landmark.id === 'boat-sail';
+    const hull = group(
+      box(0.012, 0.0025, 0.005, sail ? COLORS.white : COLORS.wood, 0, -0.0008),
+      box(0.004, 0.0025, 0.0035, sail ? COLORS.white : COLORS.wood, 0.0072, -0.0008), // bow
+      box(0.0105, 0.0008, 0.0038, sail ? COLORS.blue : COLORS.woodDark, 0, 0.0012), // deck / inside
+    );
+    hull.children[1].rotation.y = Math.PI / 4;
+    const boat = group(hull);
+    if (sail) {
+      boat.add(box(0.0006, 0.02, 0.0006, COLORS.steel, -0.001, 0.0015, 0));
+      const shape = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(0.009, 0), new THREE.Vector2(0, 0.017)]);
+      const cloth = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshStandardMaterial({ color: COLORS.white, side: THREE.DoubleSide, flatShading: true }));
+      cloth.position.set(-0.0008, 0.0035, 0);
+      boat.add(cloth);
+    } else {
+      for (const side of [-1, 1]) {
+        const oar = box(0.0005, 0.0005, 0.009, COLORS.woodDark, 0, 0.0014, side * 0.0045);
+        oar.rotation.y = side * 0.5;
+        boat.add(oar);
+      }
+    }
+    boat.userData.moving = true;
+    boat.scale.setScalar(1.4); // big enough to spot from arm's length
+    const [cx, cz] = LAKE.centre;
+    const [rx, rz] = LAKE.radius;
+    const animate = (seconds) => {
+      const a = seconds * (sail ? 0.12 : 0.08) + (sail ? 2 : 0);
+      boat.position.set(cx + Math.cos(a) * rx, LAKE.level + Math.sin(seconds * 1.7) * 0.0004, cz + Math.sin(a) * rz);
+      // Heading along the loop, with a gentle roll.
+      boat.rotation.set(Math.sin(seconds * 1.3) * 0.06, Math.atan2(-Math.cos(a) * rz, -Math.sin(a) * rx), 0, 'YXZ');
+    };
+    animate(0);
+    return { group: group(boat), top: sail ? 0.03 : 0.015, rise: true, animate, absolute: true };
+  },
+
+  fuel(kit) {
+    return forecourt(kit, false);
+  },
+
+  charging(kit) {
+    return forecourt(kit, true);
   },
 
   block({ box, group }, landmark) {
@@ -324,3 +580,45 @@ const BUILDERS = {
     return { group: g, top: 0.1, rise: false, absolute: true }; // absolute: placed at the origin, not at `at`
   },
 };
+
+/**
+ * The roadside station facing the road (+z): a petrol station from 1964, a charging station with
+ * solar panels on the canopy in 2019. Same place and shape, so the change is easy to see.
+ */
+function forecourt({ box, group }, charging) {
+  const g = group(box(0.052, 0.0012, 0.032, COLORS.concrete, 0, 0, 0));
+  // Little shop at the back left.
+  g.add(
+    box(0.02, 0.015, 0.012, COLORS.plaster, -0.014, 0.0012, -0.009),
+    box(0.021, 0.0015, 0.013, COLORS.rock, -0.014, 0.0162, -0.009),
+    box(0.014, 0.007, 0.0006, COLORS.window, -0.014, 0.004, -0.0029),
+  );
+  // Canopy over the pumps on four posts.
+  for (const x of [0.003, 0.021]) for (const z of [-0.004, 0.008]) g.add(box(0.0012, 0.015, 0.0012, COLORS.steel, x, 0.0012, z));
+  g.add(box(0.026, 0.0025, 0.018, COLORS.white, 0.012, 0.0162, 0.002));
+  g.add(box(0.0262, 0.0018, 0.0006, charging ? COLORS.green : COLORS.red, 0.012, 0.0165, 0.0112)); // fascia
+  if (charging) {
+    for (const x of [0.006, 0.018]) g.add(box(0.0105, 0.0008, 0.016, COLORS.solar, x, 0.0188, 0.002, { metalness: 0.4, roughness: 0.35 }));
+  }
+  // Pumps, or chargers with a green light; one car standing at them.
+  for (const x of [0.007, 0.017]) {
+    g.add(box(0.0028, 0.0075, 0.0035, charging ? COLORS.white : COLORS.red, x, 0.0012, 0.002));
+    g.add(
+      box(0.0029, 0.0016, 0.0036, charging ? COLORS.green : COLORS.white, x, 0.0072, 0.002, charging ? { emissive: COLORS.green, emissiveIntensity: 0.5 } : undefined),
+    );
+  }
+  const car = group(
+    box(0.015, 0.0045, 0.0075, charging ? COLORS.white : COLORS.blue, 0, 0.0012),
+    box(0.008, 0.004, 0.0068, charging ? COLORS.white : COLORS.blue, -0.0012, 0.0057),
+    box(0.0084, 0.0026, 0.007, COLORS.window, -0.0012, 0.0062),
+  );
+  car.position.set(0.012, 0.0, 0.0085);
+  g.add(car);
+  // Price sign by the road (no brand).
+  g.add(
+    box(0.0012, 0.022, 0.0012, COLORS.steel, -0.022, 0, 0.013),
+    box(0.007, 0.008, 0.0012, charging ? COLORS.green : COLORS.red, -0.022, 0.016, 0.013),
+    box(0.0055, 0.0035, 0.0013, COLORS.white, -0.022, 0.0175, 0.013),
+  );
+  return { group: g, top: 0.035, rise: true };
+}

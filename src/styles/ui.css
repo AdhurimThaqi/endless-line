@@ -908,17 +908,21 @@ body.is-xr {
 
 .sheet-facts {
   display: grid;
-  gap: 6px;
+  grid-template-columns: max-content 1fr; /* labels in one column, however long */
+  gap: 6px 14px;
   margin: 16px 0 0;
 }
 
 .sheet-facts div {
-  display: flex;
-  gap: 10px;
+  display: contents;
+}
+
+.sheet-facts div[hidden] {
+  display: none;
 }
 
 .sheet-facts dt {
-  min-width: 6.5rem;
+  max-width: 8.5rem;
   color: var(--text-muted);
 }
 

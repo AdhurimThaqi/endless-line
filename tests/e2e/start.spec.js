@@ -407,19 +407,24 @@ test.describe('Scenery around the track', () => {
       const model = document.querySelector('#scenery').getObject3D('mesh');
       if (!model) return null;
       const groups = model.getObjectByName('scenery').children.map((c) => c.name).sort();
-      let triangles = 0;
+      const count = (root) => {
+        let n = 0;
+        root.traverse((node) => {
+          if (node.isMesh) n += (node.geometry.index ?? node.geometry.attributes.position).count / 3;
+        });
+        return n;
+      };
       const materials = [];
-      model.traverse((node) => {
-        if (!node.isMesh) return;
-        const g = node.geometry;
-        triangles += (g.index ? g.index.count : g.attributes.position.count) / 3;
-        materials.push(...[].concat(node.material));
-      });
+      model.traverse((node) => node.isMesh && materials.push(...[].concat(node.material)));
+      // The landmarks of all five eras, built in code next to the model (most are hidden at a time).
+      const landmarks = model.children.filter((c) => c.name.startsWith('landmark-'));
       const box = new window.AFRAME.THREE.Box3().setFromObject(model);
       return {
         groups,
         trees: model.getObjectByName('trees').children.length,
-        triangles,
+        triangles: count(model.getObjectByName('scenery')),
+        landmarks: landmarks.length,
+        landmarkTriangles: landmarks.reduce((n, l) => n + count(l), 0),
         hasTrack: Boolean(model.getObjectByName('track')),
         centre: box.getCenter(new window.AFRAME.THREE.Vector3()).toArray(),
         moodPatched: materials.every((m) => m.userData.eraMood === true),
@@ -434,6 +439,8 @@ test.describe('Scenery around the track', () => {
     expect(s.groups).toEqual(['bushes', 'flowers', 'hills', 'houses', 'rocks', 'trees']);
     expect(s.trees).toBeGreaterThanOrEqual(40);
     expect(s.triangles).toBeLessThanOrEqual(15_000);
+    expect(s.landmarks).toBeGreaterThanOrEqual(20);
+    expect(s.landmarkTriangles).toBeLessThanOrEqual(6_000);
     expect(s.hasTrack).toBe(false); // the track is built in code
     // Centred on the ticket.
     expect(Math.abs(s.centre[0])).toBeLessThan(0.05);

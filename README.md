@@ -10,17 +10,17 @@ Open it on your phone (Chrome on Android, Safari on iPhone) and point the camera
 
 The GitLab Pages copy (https://im-tech-unfolded-559919.pages.switch.ch/) only opens for signed-in project members.
 
-**Author:** Adhurim Thaqi · **Last updated:** 09.12.2026
+**Author:** Adhurim Thaqi · **Last updated:** 13.12.2026
 
 ---
 
-## Status at a glance (08.12.2026)
+## Status at a glance (13.12.2026)
 
 | | |
 |---|---|
-| **Working now** | Tracking of the printed ticket, ∞ track on a modelled island that changes with the era, timeline through 5 eras (one train each, 1902 black and white → colour), info card, inspect mode (train flies onto a turntable and drives there), scan guide, pinch to zoom and tap to focus in AR |
-| **In progress** | Third feedback: pinch-to-zoom in AR, steadier tracking, a short walkthrough, weather; real train facts; new ticket artwork |
-| **Next up** | Phone tests, presentation on 16.12.2026 |
+| **Working now** | Tracking of the illustrated ticket, ∞ track on a modelled island that grows with the era (a landmark per era, with a pin to tap for a fact), timeline through 5 eras (one train each, 1902 black and white → colour), info card with checked train facts, inspect mode (train flies onto a turntable and drives there), scan guide, pinch to zoom and tap to focus in AR |
+| **In progress** | Phone tests of the new ticket and the landmarks (device-testing.md) |
+| **Next up** | Feature freeze 15.12.2026, backup video, presentation on 16.12.2026 |
 | **Tracking library** | MindAR – final decision on 10.11.2026 (8th Wall was tested and dropped) |
 
 ## Features and progress
@@ -31,10 +31,10 @@ The features F1–F6 come from the [project proposal](Documentation/WebXR_Projec
 |---|---|---|---|
 | **F1** Loading screen | Logo, title and a "Loading trains… %" bar | 04.11.2026 | ✅ Done 04.11.2026 |
 | **F2** Start, errors, fallback | "Start AR" button, camera/offline error messages, "View in 3D" without a ticket | 04.11.2026 | ✅ Done 04.11.2026 |
-| **F3** Tracking & endless loop | Ticket is recognised, ∞ track appears, train loops endlessly | 18.11.2026 | 🟡 Works with the printed ticket since 25.11.2026; new ticket artwork and steadier tracking still open |
+| **F3** Tracking & endless loop | Ticket is recognised, ∞ track appears, train loops endlessly | 18.11.2026 | ✅ Illustrated ticket since 13.12.2026 (measured: tracks when tilted, leaning in and in dim light); phone test of the print still open |
 | **F4** Timeline | Slider through 5 eras: train, colour mood and year change | 25.11.2026 | ✅ Done 17.11.2026 (coupled train added the same day) |
 | **F5** Sound | Era sounds with crossfade, mute button | 02.12.2026 | ❌ Dropped 08.12.2026: the synthesised sound sounded artificial |
-| **F6** Train info & polish | Tap the train for an info card, "Ride again", QR code on the ticket | 02.12.2026 | 🟡 Info card, "Ride again", inspect mode and QR code done; train facts still placeholders |
+| **F6** Train info & polish | Tap the train for an info card, "Ride again", QR code on the ticket | 02.12.2026 | ✅ Info card with checked facts, "Ride again", inspect mode, QR code on the A4 page, landmark pins (13.12.2026) |
 
 Legend: ✅ done · 🟡 in progress · ⏳ not started
 
@@ -76,16 +76,13 @@ Legend: ✅ done · 🟡 in progress · ⏳ not started
 | 02.12.2026 | **After the third feedback:** on the turntable the sleepers scroll under the train and its wheels turn, so it looks like it's driving (the "illusion of movement"); A-Frame's VR button removed |
 | 08.12.2026 | **Close-ups and tracking:** pinch to zoom in AR (zooms the camera instead of leaning in, which blurred the picture); continuous focus; the camera restarts after switching apps; tap to focus; a scan guide that shows what to point at; the target is now lost when too few of its points match; two test targets (`?target=test`, `?target=random`); the timeline appears only once the ticket is found (UX stages Scan → Travel in time) and invites the first drag; steadier tracking when zoomed in; sound dropped |
 | 09.12.2026 | **Public site on GitHub Pages:** https://adhurimthaqi.github.io/endless-line/ (repository [AdhurimThaqi/endless-line](https://github.com/AdhurimThaqi/endless-line)) |
-| 13.12.2026 | **New ticket and a valley that grows:** illustrated ticket as the only AR target; verified train facts; each era brings a landmark (station and water tower, hydropower plant, road with cars, apartment blocks, wind turbines) with a pin to tap for a short fact |
+| 13.12.2026 | **New ticket and a valley that grows:** illustrated ticket as the only AR target; verified train facts; each era visibly changes the valley (station, water tower, hay meadow and rowing boat; hydropower plant; a road with cars between two tunnels, street lamps and a petrol station; apartment blocks, a modern station, a bus and a sailing boat; wind turbines, solar roofs, a playground, and the petrol station turned charging station), with a pin to tap for a short fact; info card says "Top speed in service" |
 
 ### What comes next
 
 | Date | Milestone |
 |---|---|
-| 09.12.2026 | Pinch-to-zoom in AR, steadier tracking (keep level, ignore jumps, fade-in) |
-| 10.12.2026 | Short walkthrough with a "?" button; real train facts |
-| 11.12.2026 | New ticket artwork, printed matte, compiled and measured; phone test |
-| 14.12.2026 | Weather (if time allows), device test log on iPhone and Android |
+| 14.12.2026 | Phone test of the printed ticket and the landmarks; device test log on iPhone and Android |
 | 15.12.2026 | Feature freeze, backup video of AR, rehearsal |
 | 16.12.2026 | Demo station & oral report |
 
@@ -107,7 +104,7 @@ The camera only works over HTTPS, so the dev server uses a self-signed certifica
 1. Connect the phone to the same Wi-Fi as the laptop.
 2. Run `npm run dev` and open the `Network: https://<laptop-IP>:5173/` URL on the phone.
 3. Accept the certificate warning once (iPhone: "Show Details" → "visit this website").
-4. Until the real ticket card exists, point the camera at the placeholder card: print [`spikes/print-card.png`](spikes/print-card.png) or show it on a second screen.
+4. Point the camera at the ticket: print `exports/Endless Line - A4.pdf` at 100 % on matte paper (rebuild it with `python scripts/make-ticket.py`).
 
 No card at hand? Tap **"No ticket? View in 3D"** on the start screen.
 
@@ -209,9 +206,8 @@ tests/
 
 ## Open points
 
-- New ticket artwork (asymmetric, detail everywhere, printed matte) and its compiled tracking target – see [problems and fixes](Documentation/problems-and-fixes.md).
-- Era facts, info texts and the source link – placeholders for now.
-- Phone tests (device-testing.md), including the MindAR filter values, pinch zoom on iPhone (scales the island there) and the test ticket.
+- Phone tests (device-testing.md) of the printed illustrated ticket: distance, angles, light, leaning in, and that the old ticket is no longer recognised; the tracking guard share (`?keepShare=0.2` to compare).
+- Phone tests of the landmarks: each era, the pins following their landmarks while moving and zoomed, tapping the train next to a pin, frame rate in 2019.
 - Share preview image (`og:image`) – can now use the public URL.
 - F4: phone test of the timeline; era light colours in `content.js` are first guesses. The fog tint from the design spec was left out because fog behaves unpredictably at AR scale.
 
