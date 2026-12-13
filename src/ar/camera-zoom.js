@@ -91,9 +91,10 @@ export function tapFocusConstraints(point) {
  *   enabled: () => boolean,          // e.g. false while inspect mode or the info card is open
  *   setIslandScale: (scale: number) => void,
  *   onChange?: (state: { value: number, min: number, zoomed: boolean, mode: string | null }) => void,
+ *   pinch?: boolean,                 // false: focus only, no two-finger zoom (removed 13.12.2026)
  * }} options
  */
-export function createCameraZoom({ surface, enabled, setIslandScale, onChange = () => {} }) {
+export function createCameraZoom({ surface, enabled, setIslandScale = () => {}, onChange = () => {}, pinch: canPinch = true }) {
   let track = null;
   let mode = null; // 'camera' | 'island' | null (no AR camera yet)
   let range = ISLAND_RANGE;
@@ -156,10 +157,12 @@ export function createCameraZoom({ surface, enabled, setIslandScale, onChange = 
     if (pointers.size < 2) pinch = null;
   }
 
-  surface.addEventListener('pointerdown', down);
-  surface.addEventListener('pointermove', move);
-  surface.addEventListener('pointerup', up);
-  surface.addEventListener('pointercancel', up);
+  if (canPinch) {
+    surface.addEventListener('pointerdown', down);
+    surface.addEventListener('pointermove', move);
+    surface.addEventListener('pointerup', up);
+    surface.addEventListener('pointercancel', up);
+  }
 
   return {
     /** After every camera (re)start (MindAR's arReady): keeps the zoom across restarts. */

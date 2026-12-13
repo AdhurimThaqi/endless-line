@@ -388,28 +388,6 @@ body.is-xr {
 }
 
 /* AR pinch zoom: the current zoom, top right; tap to reset. */
-.zoom-badge {
-  position: absolute;
-  top: calc(env(safe-area-inset-top) + var(--space) * 2);
-  right: var(--space);
-  min-width: var(--tap-size);
-  min-height: var(--tap-size);
-  padding: 0 14px;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  border-radius: 999px;
-  background: rgb(15 20 32 / 0.8);
-  color: var(--text-color);
-  font: 700 1rem var(--font);
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-  pointer-events: auto;
-}
-
-.zoom-badge:focus-visible {
-  outline: 3px solid var(--accent-color);
-  outline-offset: 3px;
-}
-
 /* F4 timeline: a panel at the bottom. Only the panel takes touches;
    the rest of the HUD lets them through to the scene. */
 .timeline {

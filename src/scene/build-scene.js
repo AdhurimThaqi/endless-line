@@ -79,7 +79,7 @@ export function buildScene({
     const content = buildContent({ scenery, era, trainScale });
     // MindAR's target lies in the XY plane facing the camera; tip our Y-up content onto it.
     content.setAttribute('rotation', '90 0 0');
-    // Bigger than the card, so the island hides it (pinch zoom scales #content inside this).
+    // Bigger than the card, so the island hides it.
     const cover = el('a-entity', { id: 'ticket-cover', scale: `${AR_COVER} ${AR_COVER} ${AR_COVER}` }, [content]);
     scene.append(
       assets,

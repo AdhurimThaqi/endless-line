@@ -18,7 +18,7 @@ describe('scan guide', () => {
     expect(root.dataset.state).toBe('searching');
     expect(root.querySelector('.scan-title').textContent).toBe('Point your camera at the ticket');
     guide.show('lost');
-    expect(root.querySelector('.scan-tip').textContent).toMatch(/Pinch to zoom/);
+    expect(root.querySelector('.scan-tip').textContent).toMatch(/25–40 cm/);
     guide.hide();
     expect(root.hidden).toBe(true);
     expect(guide.state).toBeNull();

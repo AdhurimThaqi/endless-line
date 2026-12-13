@@ -804,7 +804,7 @@ test.describe('which ticket AR looks for', () => {
   }
 });
 
-test.describe('AR pinch zoom (third feedback: blurry when leaning in)', () => {
+test.describe('AR camera (focus; pinch zoom removed 13.12.2026)', () => {
   /** A fake back camera (a canvas stream); `canZoom` decides what it says it can do. */
   async function fakeCamera(page, canZoom) {
     await page.addInitScript((canZoom) => {
@@ -826,51 +826,25 @@ test.describe('AR pinch zoom (third feedback: blurry when leaning in)', () => {
     }, canZoom);
   }
 
-  async function pinch(page, from, to) {
-    await page.evaluate(([from, to]) => {
-      const canvas = document.querySelector('a-scene').canvas;
-      const fire = (type, pointerId, x) =>
-        canvas.dispatchEvent(new PointerEvent(type, { pointerId, clientX: x, clientY: 300, isPrimary: pointerId === 1, bubbles: true }));
-      fire('pointerdown', 1, 300 - from / 2);
-      fire('pointerdown', 2, 300 + from / 2);
-      fire('pointermove', 2, 300 - from / 2 + to);
-      fire('pointerup', 2, 300 - from / 2 + to);
-      fire('pointerup', 1, 300 - from / 2);
-    }, [from, to]);
-  }
-
-  test('zooms the camera and asks it to keep focusing; the badge resets it', async ({ page }) => {
+  test('asks the camera to keep focusing; two fingers no longer zoom', async ({ page }) => {
     await fakeCamera(page, true);
     await page.goto('/?debug');
     await skipWithoutCamera(page);
     await startAr(page).click(LOAD_TIMEOUT);
     await expect.poll(() => page.evaluate(() => window.__endless.zoom?.mode), LOAD_TIMEOUT).toBe('camera');
     expect(await page.evaluate(() => window.__constraints)).toContainEqual({ advanced: [{ focusMode: 'continuous' }] });
-    await expect(page.locator('#zoom-reset')).toBeHidden();
-
-    await pinch(page, 100, 250);
-    await expect(page.locator('#zoom-reset')).toHaveText('2.5×');
-    await expect.poll(() => page.evaluate(() => window.__constraints.at(-1))).toEqual({ advanced: [{ zoom: 2.5 }] });
-    await expect(page.locator('#inspect-layer, .inspect').first()).toBeHidden(); // a pinch is not a tap
-
-    await page.locator('#zoom-reset').click();
-    await expect(page.locator('#zoom-reset')).toBeHidden();
-    await expect.poll(() => page.evaluate(() => window.__constraints.at(-1))).toEqual({ advanced: [{ zoom: 1 }] });
-  });
-
-  test('without camera zoom, pinching scales the island', async ({ page }) => {
-    await fakeCamera(page, false);
-    await page.goto('/?debug');
-    await skipWithoutCamera(page);
-    await startAr(page).click(LOAD_TIMEOUT);
-    await expect.poll(() => page.evaluate(() => window.__endless.zoom?.mode), LOAD_TIMEOUT).toBe('island');
-    await pinch(page, 100, 200);
-    await expect(page.locator('#zoom-reset')).toHaveText('2.0×');
-    const scale = () =>
-      page.evaluate(() => document.querySelector('[mindar-image-target] #content').object3D.scale.x);
-    expect(await scale()).toBeCloseTo(2);
-    await page.locator('#zoom-reset').click();
-    expect(await scale()).toBeCloseTo(1);
+    await page.evaluate(() => {
+      const canvas = document.querySelector('a-scene').canvas;
+      const fire = (type, pointerId, x) =>
+        canvas.dispatchEvent(new PointerEvent(type, { pointerId, clientX: x, clientY: 300, isPrimary: pointerId === 1, bubbles: true }));
+      fire('pointerdown', 1, 250);
+      fire('pointerdown', 2, 350);
+      fire('pointermove', 2, 600);
+      fire('pointerup', 2, 600);
+      fire('pointerup', 1, 250);
+    });
+    expect(await page.evaluate(() => window.__constraints.some((c) => c.advanced?.[0]?.zoom > 1))).toBe(false);
+    await expect(page.locator('#zoom-reset')).toHaveCount(0);
     // The island stays bigger than the card underneath, so no paper edge shows.
     const cover = await page.evaluate(() => document.querySelector('#ticket-cover').object3D.scale.x);
     expect(cover).toBeCloseTo(1.12);
@@ -914,7 +888,6 @@ test.describe('AR pinch zoom (third feedback: blurry when leaning in)', () => {
     await page.getByRole('slider', { name: 'Era' }).fill('1');
     await expect(page.locator('#era-count')).toHaveText('Era 2 of 5');
     await expect(timeline).not.toHaveClass(/is-inviting/);
-    await expect(page.locator('#hint')).toHaveText('Pinch to zoom in', { timeout: 4000 }); // after first use
 
     await page.locator('#timeline-play').click();
     await page.evaluate((t) => document.querySelector(t).emit('targetLost'), target);

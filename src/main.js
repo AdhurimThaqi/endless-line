@@ -21,7 +21,7 @@ import { guardTracker, readKeepShare } from './ar/track-guard.js';
 import { readTrackingFilter } from './tracking-filter.js';
 import { readTrainScale } from './train-scale.js';
 import { TARGET } from './target-choice.js';
-import { createCameraZoom, focusPoint, zoomLabel } from './ar/camera-zoom.js';
+import { createCameraZoom, focusPoint } from './ar/camera-zoom.js';
 import { watchCameraShape } from './ar/camera-shape.js';
 import {
   MESSAGES,
@@ -243,36 +243,14 @@ async function prepare(mode) {
   setReady(true);
 }
 
-// AR pinch zoom: zooms the camera (or scales the island where the camera can't zoom).
-const zoomBadge = document.getElementById('zoom-reset');
-const PINCH_HINT = 'Pinch to zoom in';
+// AR camera: keeps the camera focusing and focuses where tapped (src/ar/camera-zoom.js).
+// Pinch to zoom was removed after the phone test of 13.12.2026; the camera stays at 1×.
 let zoom = null;
 
-function setUpZoom(target) {
-  const content = target?.querySelector('#content');
-  zoom = createCameraZoom({
-    surface: scene.canvas,
-    enabled: () => !inspect.isOpen && !card.isOpen,
-    setIslandScale: (scale) => content?.object3D.scale.setScalar(scale),
-    onChange: ({ value, min, zoomed }) => {
-      zoomBadge.hidden = !zoomed;
-      zoomBadge.textContent = zoomLabel(value, min);
-      zoomBadge.setAttribute('aria-label', `Zoom ${zoomLabel(value, min)}, tap to reset`);
-    },
-  });
-  zoomBadge.addEventListener('click', () => zoom.reset());
-  // One instruction at a time: the timeline invites first; once it has been used, tell people
-  // (once) that they can zoom instead of leaning in. The "lost" scan guide repeats it.
-  timeline.onFirstUse(() => {
-    setTimeout(() => {
-      if (scanGuide.state || inspect.isOpen || zoomBadge.hidden === false) return;
-      showHint(PINCH_HINT);
-      setTimeout(() => {
-        if (document.getElementById('hint').textContent === PINCH_HINT) showHint(null);
-      }, 3500);
-    }, 1500);
-  });
+function setUpZoom() {
+  zoom = createCameraZoom({ surface: scene.canvas, enabled: () => false, pinch: false });
 }
+
 
 function startAr() {
   showXr();
@@ -282,7 +260,7 @@ function startAr() {
   target?.addEventListener('targetFound', preloadOtherTrains, { once: true });
   target?.addEventListener('targetFound', () => trackingHint.found());
   target?.addEventListener('targetLost', () => trackingHint.lost());
-  setUpZoom(target);
+  setUpZoom();
   scene.addEventListener('arError', () => {
     showMessage({
       ...MESSAGES.cameraBlocked,

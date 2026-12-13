@@ -9,7 +9,7 @@ export function guideTexts(label) {
   const name = bare.charAt(0).toUpperCase() + bare.slice(1);
   return {
     searching: { title: `Point your camera at ${label}`, tip: 'Hold your phone flat above it, about 30 cm away' },
-    lost: { title: `${name} lost, point at it again`, tip: 'Pinch to zoom instead of moving closer' },
+    lost: { title: `${name} lost, point at it again`, tip: 'Hold the phone 25–40 cm above it' },
   };
 }
 

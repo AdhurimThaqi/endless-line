@@ -34,7 +34,7 @@ export const COLORS = {
   green: '#4caf6a',
 };
 
-const LIFT = 0.0012; // road surface above the grass
+const LIFT = 0.002; // road surface above the grass
 const TUNNEL = 0.022; // length of road inside each tunnel
 
 /** Puts a vehicle (long side along local x) at distance d on the road, on its lane's side. */
@@ -218,8 +218,17 @@ const BUILDERS = {
     const path = roadPath();
     const half = ROAD.width / 2;
     const lift = LIFT;
-    const step = 0.006;
+    const step = 0.004;
     const count = Math.ceil(path.length / step);
+    // The grass is low-poly: between two samples a facet can rise above a straight line. Take the
+    // highest ground around each corner, so the road never dips under a slope or a corner hill.
+    const top = (x, z) => {
+      const r = 0.003;
+      return Math.max(ground(x, z), ground(x + r, z), ground(x - r, z), ground(x, z + r), ground(x, z - r));
+    };
+    // And draw it on top of the grass it lies on: phones have little depth precision at this
+    // scale, which made the grass flicker through ("the road is broken", phone test 13.12.2026).
+    const onTop = { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 };
     /** A strip of the given half-width along the road, hugging the ground. */
     const strip = (from, to, w, y, color, skip) => {
       const positions = [];
@@ -234,7 +243,7 @@ const BUILDERS = {
           return [-1, 1].map((side) => {
             const x = p.x + nx * w * side;
             const z = p.z + nz * w * side;
-            return [x, ground(x, z) + y, z];
+            return [x, top(x, z) + y, z];
           });
         });
         const [a0, a1, b0, b1] = quad; // a: near end, b: far end; 0: left, 1: right
@@ -243,13 +252,13 @@ const BUILDERS = {
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
       geometry.computeVertexNormals();
-      return new THREE.Mesh(geometry, material(color));
+      return new THREE.Mesh(geometry, material(color, onTop));
     };
     const inside = TUNNEL;
     const g = group(
       strip(0, path.length, half, lift, COLORS.asphalt),
       // Dashed centre line, kept out of the tunnels.
-      strip(inside, path.length - inside, 0.0007, lift + 0.0003, COLORS.white, (d) => d % 0.03 > 0.016),
+      strip(inside, path.length - inside, 0.0007, lift + 0.0004, COLORS.white, (d) => d % 0.03 > 0.016),
     );
     // A tunnel portal at each end, set into a rocky knoll in the corner hills.
     for (const end of [0, path.length]) {
