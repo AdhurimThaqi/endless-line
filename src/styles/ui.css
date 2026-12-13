@@ -195,21 +195,6 @@ a:focus-visible {
   color: var(--text-color);
 }
 
-.legal-link {
-  position: absolute;
-  bottom: var(--space);
-  left: var(--space);
-  right: var(--space);
-  font-size: 0.875rem;
-}
-
-.legal-link a {
-  display: inline-block;
-  min-height: var(--tap-size);
-  line-height: var(--tap-size);
-  color: var(--text-muted);
-}
-
 /* 3D / AR view: fills the screen behind the overlays. MindAR puts its camera video in here too. */
 .xr {
   position: fixed;
@@ -425,27 +410,13 @@ body.is-xr {
   outline-offset: 3px;
 }
 
-.hud-legal {
-  position: absolute;
-  bottom: calc(env(safe-area-inset-bottom) + 4px);
-  left: 50%;
-  transform: translateX(-50%);
-  min-height: var(--tap-size);
-  line-height: var(--tap-size);
-  color: var(--text-muted);
-  font-size: 0.75rem;
-  white-space: nowrap;
-  pointer-events: auto;
-  text-shadow: 0 1px 2px rgb(0 0 0 / 0.8);
-}
-
-/* F4 timeline: a panel at the bottom, above the legal link. Only the panel takes touches;
+/* F4 timeline: a panel at the bottom. Only the panel takes touches;
    the rest of the HUD lets them through to the scene. */
 .timeline {
   --thumb: 26px;
   position: absolute;
   left: 50%;
-  bottom: calc(env(safe-area-inset-bottom) + var(--tap-size) + 4px);
+  bottom: calc(env(safe-area-inset-bottom) + 14px);
   transform: translateX(-50%);
   width: min(calc(100% - var(--space) * 2), 34rem);
   padding: 14px 18px 12px;
@@ -681,7 +652,7 @@ body.is-xr {
 @media (min-width: 768px) {
   .timeline {
     --thumb: 24px;
-    bottom: calc(var(--tap-size) + 16px);
+    bottom: 24px;
     width: 38rem;
     padding: 18px 24px 14px;
   }
@@ -800,39 +771,46 @@ body.is-xr {
   outline-offset: 3px;
 }
 
-/* F6 info card: a bottom sheet over the scene. */
+/* F6 info card: a bottom sheet over the scene. No dimming or blur: the train it is about
+   stands still above it (info-card.js pauses it). The backdrop only catches the tap that closes. */
 .sheet-backdrop {
   position: absolute;
   inset: 0;
-  background: rgb(8 10 18 / 0.5);
-  -webkit-backdrop-filter: blur(3px);
-  backdrop-filter: blur(3px);
   pointer-events: auto;
-  opacity: 0;
-  transition: opacity 320ms ease;
-}
-
-.sheet-backdrop.is-open {
-  opacity: 1;
 }
 
 .sheet-backdrop.is-closing {
-  opacity: 0;
-  transition-duration: 240ms;
   pointer-events: none;
 }
 
+/* 3D view: the island slides up above the open card (main.js sets the distance). */
+.xr a-scene[data-mode='fallback'] canvas {
+  transition: transform 480ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hud.is-reading .hint {
+  opacity: 0;
+}
+
+.xr.is-reading a-scene[data-mode='fallback'] canvas {
+  transform: translateY(var(--reading-shift, 0));
+}
+
 .sheet {
+  --plate: #a8281d;
+  --plate-dark: #7d1b13;
+  --plate-rim: #eadfc6;
   position: absolute;
   left: 50%;
   bottom: 0;
-  width: min(100%, 34rem);
-  max-height: 85vh;
+  width: min(100%, 32rem);
+  max-height: 78vh;
   overflow-y: auto;
-  padding: 22px 22px calc(env(safe-area-inset-bottom) + 20px);
-  border-radius: 20px 20px 0 0;
-  background: var(--bg-color);
-  box-shadow: 0 -12px 32px rgb(0 0 0 / 0.4);
+  padding: 16px 20px calc(env(safe-area-inset-bottom) + 18px);
+  border-top: 1px solid rgb(255 255 255 / 0.07);
+  border-radius: 22px 22px 0 0;
+  background: #141a27;
+  box-shadow: 0 -18px 40px rgb(0 0 0 / 0.45);
   color: var(--text-color);
   font-size: 1rem;
   pointer-events: auto;
@@ -851,39 +829,19 @@ body.is-xr {
   pointer-events: none;
 }
 
-/* The card's lines fade up one after another as it arrives. */
-.sheet.is-open > :not(.sheet-close) {
-  animation: sheet-line 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-
-.sheet.is-open > :nth-child(2) { animation-delay: 90ms; }
-.sheet.is-open > :nth-child(3) { animation-delay: 130ms; }
-.sheet.is-open > :nth-child(4) { animation-delay: 170ms; }
-.sheet.is-open > :nth-child(5) { animation-delay: 210ms; }
-.sheet.is-open > :nth-child(6) { animation-delay: 250ms; }
-.sheet.is-open > :nth-child(7) { animation-delay: 290ms; }
-.sheet.is-open > :nth-child(n + 8) { animation-delay: 330ms; }
-
-@keyframes sheet-line {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-}
-
 .sheet-close {
-  z-index: 1; /* above the card's lines, which animate in their own layers */
+  z-index: 1;
   position: absolute;
-  top: 10px;
-  right: 10px;
+  top: 8px;
+  right: 8px;
   display: grid;
   place-items: center;
   width: var(--tap-size);
   height: var(--tap-size);
   border: 0;
   border-radius: var(--radius);
-  background: var(--surface-color);
-  color: var(--text-color);
+  background: transparent;
+  color: var(--text-muted);
   cursor: pointer;
 }
 
@@ -892,79 +850,152 @@ body.is-xr {
   height: 20px;
 }
 
-.sheet-title {
+/* Timeline position: five short segments, this era in red. */
+.sheet-eras {
+  display: flex;
+  gap: 5px;
+  margin: 6px 0 18px;
+}
+
+.sheet-era {
+  width: 22px;
+  height: 3px;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.14);
+}
+
+.sheet-era.is-past {
+  background: rgb(255 255 255 / 0.45);
+}
+
+.sheet-era.is-now {
+  background: var(--main-text-color);
+}
+
+.sheet-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding-right: 36px; /* clear of ✕ */
+}
+
+/* The number plate: a red plate with a cream raised rim and two screws, serif lettering. */
+.sheet-plate {
+  position: relative;
   margin: 0;
+  padding: 9px 26px 10px;
+  border-radius: 7px;
+  background: linear-gradient(180deg, var(--plate), var(--plate-dark));
+  box-shadow:
+    inset 0 0 0 3px var(--plate-dark),
+    inset 0 0 0 5px var(--plate-rim),
+    inset 0 0 0 6px rgb(0 0 0 / 0.3),
+    0 3px 0 rgb(0 0 0 / 0.35),
+    0 8px 18px rgb(0 0 0 / 0.3);
+  color: var(--plate-rim);
   font-family: var(--font-heading);
-  font-size: 2rem;
-  font-weight: 600;
-  line-height: 1.1;
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow: 0 1px 0 rgb(0 0 0 / 0.45);
+}
+
+.sheet-plate::before,
+.sheet-plate::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  margin-top: -2.5px;
+  border-radius: 50%;
+  background: var(--plate-rim);
+  box-shadow: inset 0 -1px 0 rgb(0 0 0 / 0.35);
+}
+
+.sheet-plate::before {
+  left: 11px;
+}
+
+.sheet-plate::after {
+  right: 11px;
+}
+
+.sheet-when {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  line-height: 1.15;
+}
+
+.sheet-year {
+  font-family: var(--font-heading);
+  font-size: 1.6rem;
+  font-weight: 400;
+  font-variant-numeric: lining-nums;
 }
 
 .sheet-nickname {
-  margin: 2px 0 0;
   color: var(--text-muted);
+  font-family: var(--font-heading);
   font-style: italic;
 }
 
-.sheet-facts {
-  display: grid;
-  grid-template-columns: max-content 1fr; /* labels in one column, however long */
-  gap: 6px 14px;
-  margin: 16px 0 0;
-}
-
-.sheet-facts div {
-  display: contents;
-}
-
-.sheet-facts div[hidden] {
-  display: none;
-}
-
-.sheet-facts dt {
-  max-width: 8.5rem;
-  color: var(--text-muted);
-}
-
-.sheet-facts dd {
+.sheet-spec {
   margin: 0;
+  color: var(--text-muted);
+  line-height: 1.45;
 }
 
-.sheet-fact {
-  margin: 14px 0 0;
-  line-height: 1.5;
+.sheet-head + .sheet-spec {
+  margin-top: 20px;
 }
 
-.sheet-next {
-  margin: 14px 0 0;
-  color: var(--main-text-color);
+.sheet-speed {
+  margin-right: 2px;
+  color: var(--text-color);
+  font-size: 1.2rem;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+#info-built {
+  color: var(--text-color);
+}
+
+/* The story: the part to read, in the serif, set off by a hairline. */
+.sheet-fact {
+  max-width: 34em;
+  margin: 16px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid rgb(255 255 255 / 0.08);
+  font-family: var(--font-heading);
+  font-size: 1.06rem;
+  line-height: 1.6;
 }
 
 .sheet-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  margin-top: 18px;
+  margin-top: 20px;
 }
 
 .sheet-source {
   display: inline-block;
   min-height: var(--tap-size);
-  margin-top: 8px;
+  margin-top: 6px;
   line-height: var(--tap-size);
-  color: var(--text-color);
+  color: var(--text-muted);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .sheet,
   .sheet.is-closing,
-  .sheet-backdrop {
+  .xr a-scene[data-mode='fallback'] canvas {
     transition: none;
-  }
-
-  .sheet.is-open > * {
-    animation: none;
   }
 }
 
@@ -1075,6 +1106,8 @@ body.is-xr {
 .info-btn--inline,
 .sheet-close--inline {
   position: static;
+  background: var(--surface-color);
+  color: var(--text-color);
 }
 
 .inspect-hint {
@@ -1087,8 +1120,7 @@ body.is-xr {
   font-size: 1rem;
 }
 
-.hud.is-inspecting .hint,
-.hud.is-inspecting .hud-legal {
+.hud.is-inspecting .hint {
   display: none;
 }
 

@@ -470,11 +470,12 @@ test.describe('F6 · info card', () => {
     await expect.poll(async () => Math.min((await size()).width, (await size()).height)).toBeGreaterThanOrEqual(44);
     await infoButton(page).click();
     await expect(card(page)).toBeVisible();
-    await expect(page.locator('#info-era')).toHaveText('Era 1 of 5 · 1902');
+    await expect(page.locator('#info-era')).toHaveAttribute('aria-label', 'Era 1 of 5, 1902');
     await expect(page.locator('#info-name')).toHaveText('A 3/5');
-    await expect(page.locator('#info-next')).toHaveText('Next era → 1919');
+    await expect(page.locator('#info-year')).toHaveText('1902');
+    await expect(page.locator('#info-next')).toHaveText('Next era: 1919');
     await expect(page.locator('#info-speed')).toHaveText('100 km/h');
-    await expect(page.locator('#info-built')).toHaveText('Express trains on the main lines');
+    await expect(page.locator('#info-built')).toHaveText('express trains on the main lines');
     // Unknown values are left out, not shown empty (the A 3/5 has no nickname).
     await expect(page.locator('#info-nickname')).toBeHidden();
   });
@@ -489,7 +490,24 @@ test.describe('F6 · info card', () => {
       s.dispatchEvent(new Event('input', { bubbles: true }));
     });
     await expect(page.locator('#info-name')).toHaveText('Re 4/4 II');
-    await expect(page.locator('#info-era')).toHaveText('Era 3 of 5 · 1964');
+    await expect(page.locator('#info-era')).toHaveAttribute('aria-label', 'Era 3 of 5, 1964');
+  });
+
+  test('the train waits while its card is open; Next era moves on without closing it', async ({ page }) => {
+    await page.goto('/');
+    await open3d(page);
+    const u = () => page.evaluate(() => document.querySelector('#train').components['era-train'].u);
+    await infoButton(page).click();
+    // Brakes over 0.6 s (longer in slow software rendering): wait until it stands.
+    await expect.poll(() => page.evaluate(() => document.querySelector('#train').components['era-train'].pace)).toBe(0);
+    const stopped = await u();
+    await page.waitForTimeout(400);
+    expect(await u()).toBeCloseTo(stopped, 6);
+    await page.locator('#info-next').click();
+    await expect(page.locator('#info-name')).toHaveText('Ce 6/8 II');
+    await expect(card(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect.poll(u).not.toBeCloseTo(stopped, 4);
   });
 
   test('✕, the backdrop and Escape close it', async ({ page }) => {
@@ -550,9 +568,14 @@ test.describe('Inspect mode', () => {
       return { x: rect.left + ((p.x + 1) / 2) * rect.width, y: rect.top + ((1 - p.y) / 2) * rect.height };
     });
 
+  // Holds the train still for the tap (slow software rendering otherwise taps where it just was).
   async function tapTrain(page) {
+    const train = () => document.querySelector('#train').components['era-train'];
+    await page.evaluate(`(${train})().setPaused(true)`);
+    await expect.poll(() => page.evaluate(`(${train})().pace`)).toBe(0);
     const { x, y } = await trainPoint(page);
     await page.mouse.click(x, y);
+    await page.evaluate(`(${train})().setPaused(false)`);
   }
 
   const inspectState = (page) =>
@@ -844,10 +867,13 @@ test.describe('AR pinch zoom (third feedback: blurry when leaning in)', () => {
     await pinch(page, 100, 200);
     await expect(page.locator('#zoom-reset')).toHaveText('2.0×');
     const scale = () =>
-      page.evaluate(() => document.querySelector('[mindar-image-target]').firstElementChild.object3D.scale.x);
+      page.evaluate(() => document.querySelector('[mindar-image-target] #content').object3D.scale.x);
     expect(await scale()).toBeCloseTo(2);
     await page.locator('#zoom-reset').click();
     expect(await scale()).toBeCloseTo(1);
+    // The island stays bigger than the card underneath, so no paper edge shows.
+    const cover = await page.evaluate(() => document.querySelector('#ticket-cover').object3D.scale.x);
+    expect(cover).toBeCloseTo(1.12);
   });
 
   test('scan guide: shows what to point at until found, and again when lost', async ({ page }) => {
@@ -961,11 +987,9 @@ test('3D view: the timeline enters once the view is ready and invites the drag',
 });
 
 test('pages declare their dark colours, so browser dark modes (Samsung Internet) leave them alone', async ({ page }) => {
-  for (const path of ['/', '/legal.html']) {
-    await page.goto(path);
-    await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute('content', 'dark');
-    expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe('dark');
-  }
+  await page.goto('/');
+  await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute('content', 'dark');
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe('dark');
 });
 
 test('landmark pin: follows the era, a tap shows its fact, a tap elsewhere closes it', async ({ page }) => {

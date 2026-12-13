@@ -3,12 +3,14 @@ import { eras } from '../../src/content.js';
 import { cardFields } from '../../src/ui/info-card.js';
 
 describe('cardFields', () => {
-  it('shows the era line and what comes next', () => {
+  it('shows where the era sits, and what comes next', () => {
     const fields = cardFields(eras, 1);
-    expect(fields.eraLine).toBe('Era 2 of 5 · 1919');
+    expect(fields.eraLine).toBe('Era 2 of 5, 1919');
+    expect(fields.year).toBe('1919');
+    expect(fields.segments).toEqual(['past', 'now', 'later', 'later', 'later']);
     expect(fields.name).toBe('Ce 6/8 II');
-    expect(fields.nickname).toBe('Krokodil');
-    expect(fields.next).toBe('Next era → 1964');
+    expect(fields.nickname).toBe('«Krokodil»');
+    expect(fields.next).toBe('Next era: 1964');
     expect(fields.isLast).toBe(false);
   });
 
@@ -21,14 +23,15 @@ describe('cardFields', () => {
 
   it('has no next era on the last one', () => {
     const fields = cardFields(eras, 4);
-    expect(fields.eraLine).toBe('Era 5 of 5 · 2019');
+    expect(fields.eraLine).toBe('Era 5 of 5, 2019');
     expect(fields.next).toBeNull();
     expect(fields.isLast).toBe(true);
   });
 
   it('passes the texts through', () => {
     const fields = cardFields(eras, 0);
-    expect(fields.builtFor).toBe(eras[0].builtFor);
+    // Reads on from "Built for …".
+    expect(fields.builtFor).toBe('express trains on the main lines');
     expect(fields.fact).toBe(eras[0].fact);
     expect(fields.nickname).toBeNull();
   });

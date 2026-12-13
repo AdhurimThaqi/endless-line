@@ -14,7 +14,7 @@ export default defineConfig({
   },
   build: {
     rolldownOptions: {
-      input: { main: 'index.html', legal: 'legal.html' },
+      input: { main: 'index.html' },
     },
   },
 });

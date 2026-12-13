@@ -68,7 +68,23 @@ const trackingHint = createTrackingHint({
   },
 });
 const DEBUG = new URLSearchParams(location.search).has('debug');
-const card = createInfoCard({ eras, state, sourceUrl, onLookCloser: () => inspect.open() });
+const card = createInfoCard({
+  eras,
+  state,
+  sourceUrl,
+  onLookCloser: () => inspect.open(),
+  // The train waits while its card is read; Play stops too, so the era stays put.
+  onToggle: (open) => {
+    trainOf(scene)?.setPaused(open);
+    if (open) timeline.stop();
+    // 3D view: the island moves up into the space above the card, so the train stays in sight.
+    // (Not in AR, where the picture has to stay on the camera image.)
+    const sheet = document.getElementById('info-card');
+    container.style.setProperty('--reading-shift', `${-Math.round(sheet.offsetHeight / 2)}px`);
+    container.classList.toggle('is-reading', open);
+    hud.classList.toggle('is-reading', open); // the hint steps aside
+  },
+});
 const inspect = createInspectView({
   getScene: () => scene,
   getModel: () => trainOf(scene)?.currentModel() ?? null,
@@ -93,7 +109,7 @@ createLandmarkPin({
 inspect.onOpen(() => {
   timeline.stop();
   timeline.hide();
-  hud.classList.add('is-inspecting'); // hint and legal link step aside
+  hud.classList.add('is-inspecting'); // the hint steps aside
 });
 inspect.onClose(() => {
   hud.classList.remove('is-inspecting');
@@ -233,7 +249,7 @@ const PINCH_HINT = 'Pinch to zoom in';
 let zoom = null;
 
 function setUpZoom(target) {
-  const content = target?.firstElementChild;
+  const content = target?.querySelector('#content');
   zoom = createCameraZoom({
     surface: scene.canvas,
     enabled: () => !inspect.isOpen && !card.isOpen,

@@ -5,6 +5,13 @@
 
 import { DEFAULT_TRAIN_SCALE } from '../train-scale.js';
 
+/**
+ * AR: the island is drawn this much bigger than the ticket (ticket width = 1), so it covers the
+ * whole card, its corners included, with a margin for tracking jitter: no paper edge shows.
+ * The island's rounded corners only cover the card's corners from 1.08 on.
+ */
+export const AR_COVER = 1.12;
+
 function el(tag, attrs = {}, children = []) {
   const node = document.createElement(tag);
   for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
@@ -13,20 +20,13 @@ function el(tag, attrs = {}, children = []) {
 }
 
 /** The shared content (∞ track, scenery, train), built Y-up with the ticket lying in the XZ plane. */
-function buildContent({ showTicket, scenery, era, trainScale }) {
+function buildContent({ scenery, era, trainScale }) {
   const children = [
     el('a-entity', { id: 'track', 'infinity-track': `trainScale: ${trainScale}` }),
     el('a-entity', { id: 'scenery', 'track-scenery': `src: ${scenery}; era: ${era}; trainScale: ${trainScale}` }),
     // The train; era-train is set once the scene is attached (see buildScene).
     el('a-entity', { id: 'train', class: 'train' }),
   ];
-  if (showTicket) {
-    // Stand-in for the printed ticket, only where there is no real one.
-    children.unshift(
-      el('a-plane', { width: 1, height: 0.55, rotation: '-90 0 0', position: '0 -0.002 0', color: '#1a2131' }),
-      el('a-plane', { width: 1, height: 0.06, rotation: '-90 0 0', position: '0 -0.001 -0.245', color: '#d52b1e' }),
-    );
-  }
   return el('a-entity', { id: 'content' }, children);
 }
 
@@ -76,18 +76,20 @@ export function buildScene({
         .filter(Boolean)
         .join('; '),
     );
-    const content = buildContent({ showTicket: false, scenery, era, trainScale });
+    const content = buildContent({ scenery, era, trainScale });
     // MindAR's target lies in the XY plane facing the camera; tip our Y-up content onto it.
     content.setAttribute('rotation', '90 0 0');
+    // Bigger than the card, so the island hides it (pinch zoom scales #content inside this).
+    const cover = el('a-entity', { id: 'ticket-cover', scale: `${AR_COVER} ${AR_COVER} ${AR_COVER}` }, [content]);
     scene.append(
       assets,
       el('a-camera', { position: '0 0 0', 'look-controls': 'enabled: false', 'wasd-controls': 'enabled: false' }),
       ...lights,
-      el('a-entity', { 'mindar-image-target': 'targetIndex: 0' }, [content]),
+      el('a-entity', { 'mindar-image-target': 'targetIndex: 0' }, [cover]),
     );
   } else {
     scene.setAttribute('background', 'color: #0f1420');
-    const content = buildContent({ showTicket: true, scenery, era, trainScale });
+    const content = buildContent({ scenery, era, trainScale });
     content.setAttribute('drag-orbit', 'yaw: -25; tilt: 0');
     scene.append(
       assets,

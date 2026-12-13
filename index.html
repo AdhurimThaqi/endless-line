@@ -142,9 +142,6 @@
         <p id="status" class="status" aria-live="polite">Loading…</p>
       </div>
 
-      <footer class="legal-link">
-        <a href="legal.html">Impressum · Privacy · Student project, not SBB</a>
-      </footer>
     </main>
 
     <section id="message-screen" class="screen overlay" role="alertdialog" aria-labelledby="message-title" hidden>
@@ -152,9 +149,6 @@
       <p id="message-body" class="lead"></p>
       <ul id="message-steps" class="message-steps"></ul>
       <div id="message-actions" class="actions"></div>
-      <footer class="legal-link">
-        <a href="legal.html">Impressum · Privacy · Student project, not SBB</a>
-      </footer>
     </section>
 
     <div id="xr" class="xr"></div>
@@ -223,8 +217,6 @@
         </div>
       </section>
 
-      <a class="hud-legal" href="legal.html">Impressum · Privacy · not SBB</a>
-
       <!-- Inspect mode: the train on its own to turn and zoom (src/inspect/inspect-view.js).
            The layer takes the gestures; the 3D view behind it shows the train. -->
       <section id="inspect" class="inspect" aria-label="Train up close" hidden>
@@ -252,17 +244,22 @@
         <button id="info-close" class="sheet-close" type="button" aria-label="Close">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" /></svg>
         </button>
-        <p id="info-era" class="era-count"></p>
-        <h2 id="info-name" class="sheet-title"></h2>
-        <p id="info-nickname" class="sheet-nickname"></p>
-        <dl class="sheet-facts">
-          <div id="info-speed-row"><dt>Top speed in service</dt><dd id="info-speed"></dd></div>
-          <div id="info-built-row"><dt>Built for</dt><dd id="info-built"></dd></div>
-        </dl>
+        <!-- Where this era sits on the timeline: one segment per era. -->
+        <p id="info-era" class="sheet-eras" role="img"></p>
+        <div class="sheet-head">
+          <!-- The class name on a cast number plate, as the engines carry it. -->
+          <h2 id="info-name" class="sheet-plate"></h2>
+          <p class="sheet-when">
+            <span id="info-year" class="sheet-year"></span>
+            <span id="info-nickname" class="sheet-nickname"></span>
+          </p>
+        </div>
+        <p id="info-speed-row" class="sheet-spec"><strong id="info-speed" class="sheet-speed"></strong> top speed in service</p>
+        <p id="info-built-row" class="sheet-spec">Built for <span id="info-built"></span>.</p>
         <p id="info-fact" class="sheet-fact"></p>
-        <p id="info-next" class="sheet-next"></p>
         <div class="sheet-actions">
           <button id="info-look" class="btn" type="button">Look closer</button>
+          <button id="info-next" class="btn btn--secondary" type="button"></button>
           <button id="info-again" class="btn btn--secondary" type="button" hidden>Ride again</button>
         </div>
         <a id="info-source" class="sheet-source" target="_blank" rel="noopener" hidden>More about Swiss rail history</a>

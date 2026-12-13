@@ -1,31 +1,35 @@
 // F6 info card: a bottom sheet about the current train, opened by the Info button.
-// Texts come from content.js; it follows the era while it is open.
+// Texts come from content.js; it follows the era while it is open, and "Next era" moves on
+// without closing it. The train stands still while it is open (onToggle, main.js).
 
 /**
  * The card's texts for one era. Unknown values are null, so their rows can be left out.
- * @returns {{ eraLine: string, name: string, nickname: string | null, topSpeed: string | null,
- *             builtFor: string, fact: string, next: string | null, isLast: boolean }}
+ * @returns {{ eraLine: string, year: string, segments: ('past' | 'now' | 'later')[], name: string,
+ *             nickname: string | null, topSpeed: string | null, builtFor: string, fact: string,
+ *             next: string | null, isLast: boolean }}
  */
 export function cardFields(eras, index) {
   const era = eras[index];
   const isLast = index === eras.length - 1;
   return {
-    eraLine: `Era ${index + 1} of ${eras.length} · ${era.year}`,
+    eraLine: `Era ${index + 1} of ${eras.length}, ${era.year}`,
+    year: String(era.year),
+    segments: eras.map((_, i) => (i < index ? 'past' : i === index ? 'now' : 'later')),
     name: era.name,
-    nickname: era.nickname ?? null,
+    nickname: era.nickname ? `«${era.nickname}»` : null, // Swiss quotation marks
     topSpeed: era.topSpeedKmh == null ? null : `${era.topSpeedKmh} km/h`,
-    builtFor: era.builtFor,
+    builtFor: era.builtFor ? era.builtFor[0].toLowerCase() + era.builtFor.slice(1) : '', // after "Built for"
     fact: era.fact,
-    next: isLast ? null : `Next era → ${eras[index + 1].year}`,
+    next: isLast ? null : `Next era: ${eras[index + 1].year}`,
     isLast,
   };
 }
 
 /**
  * @param {{ eras: object[], state: ReturnType<import('../state.js').createEraState>,
- *           sourceUrl: string, onLookCloser: () => void }} options
+ *           sourceUrl: string, onLookCloser: () => void, onToggle?: (open: boolean) => void }} options
  */
-export function createInfoCard({ eras, state, sourceUrl, onLookCloser }) {
+export function createInfoCard({ eras, state, sourceUrl, onLookCloser, onToggle = () => {} }) {
   const $ = (id) => document.getElementById(id);
   const sheet = $('info-card');
   const backdrop = $('info-backdrop');
@@ -43,7 +47,16 @@ export function createInfoCard({ eras, state, sourceUrl, onLookCloser }) {
 
   function render(index) {
     const f = cardFields(eras, index);
-    setText('info-era', f.eraLine);
+    const segments = $('info-era');
+    segments.setAttribute('aria-label', f.eraLine);
+    segments.replaceChildren(
+      ...f.segments.map((kind) => {
+        const span = document.createElement('span');
+        span.className = `sheet-era is-${kind}`;
+        return span;
+      }),
+    );
+    setText('info-year', f.year);
     setText('info-name', f.name);
     setText('info-nickname', f.nickname);
     setText('info-speed', f.topSpeed, 'info-speed-row');
@@ -80,6 +93,7 @@ export function createInfoCard({ eras, state, sourceUrl, onLookCloser }) {
       sheet.classList.add('is-open');
       backdrop.classList.add('is-open');
       $('info-close').focus({ preventScroll: true });
+      onToggle(true);
     },
     close() {
       if (!isOpen) return;
@@ -98,6 +112,7 @@ export function createInfoCard({ eras, state, sourceUrl, onLookCloser }) {
       if (reducedMotion()) hide();
       else hideTimer = setTimeout(hide, CLOSE_MS);
       if (returnFocus?.isConnected && !returnFocus.closest('[hidden]')) returnFocus.focus();
+      onToggle(false);
     },
   };
 
@@ -105,6 +120,7 @@ export function createInfoCard({ eras, state, sourceUrl, onLookCloser }) {
   $('info-close').addEventListener('click', () => card.close());
   backdrop.addEventListener('click', () => card.close());
   $('info-again').addEventListener('click', () => state.rideAgain());
+  $('info-next').addEventListener('click', () => state.setEra(state.index + 1));
   $('info-look').addEventListener('click', () => {
     card.close();
     onLookCloser();

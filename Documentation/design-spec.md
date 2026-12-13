@@ -46,7 +46,7 @@ Both modes share the same components, timeline, sound, info cards and era state.
 
 ```
 index.html              start screen, meta / Open Graph tags
-legal.html              Impressum + privacy note + "not affiliated with SBB"
+legal.html              (removed 13.12.2026: no Impressum page needed for the course demo)
 src/
   main.js               boot: feature detection → AR or 3D mode
   content.js            era data + info card texts (single source of truth)
@@ -193,7 +193,7 @@ Failure paths tested: denied permission, airplane mode, broken file name.
 - **Inspect mode (24.11.2026, after feedback):** a tap on the train (not a drag; invisible hit box 1.4 × the model) or "Look closer" opens the train on its own: a copy of the model in front of the camera on a dark backdrop, drag to turn (pitch ±60°), pinch / wheel to zoom (0.6–2.5×). Track hidden, Play stopped, MindAR paused (camera keeps running). Closes with ✕, Escape or the back gesture. Code: `src/inspect/`. See [design-feedback-rework.md](design-feedback-rework.md) §5.3.
 - **Info card:** HTML bottom sheet above the canvas (`role="dialog"`, `aria-modal`), CSS transition ≤ 300 ms. Shows "ERA n / 5 · year", name, nickname, top speed, built for, one-sentence fact, "Now playing: …", and **"Next era → year"**. Closes with ✕ or a tap on the backdrop. Text ≥ 16 px, targets ≥ 44 px.
 - **End state:** after reaching the last era, the card offers **"Ride again"** (back to era 1) and a link to the source (`target="_blank" rel="noopener"`).
-- "Impressum · Privacy · not affiliated with SBB" link on every screen → `legal.html`. Privacy note: camera images stay on the device; no analytics, no cookies.
+- (Removed 13.12.2026) "Impressum · Privacy · not affiliated with SBB" link on every screen → `legal.html`. Privacy note: camera images stay on the device; no analytics, no cookies.
 - Viewport: `width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover`; `touch-action: none` and `overscroll-behavior: none` while in AR / 3D mode (except on the slider).
 - Screen Wake Lock: requested after the start tap, re-requested on `visibilitychange`, ignored silently where unsupported.
 - Budgets: all train GLBs Draco-compressed (+ WebP textures via `gltf-transform`), ≤ 3 MB total; each audio file ≤ 300 KB. Checked by `scripts/check-size.js` after each build.

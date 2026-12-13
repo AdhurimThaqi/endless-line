@@ -27,6 +27,9 @@ const OUT_MS = 220;
 const IN_MS = 330;
 const STEAM = 0; // era with smoke
 
+const PACE_S = 0.6; // seconds to brake to a stop or get back to speed
+const easeInOut = (t) => t * t * (3 - 2 * t);
+
 export function registerEraTrain(AFRAME) {
   if (AFRAME.components['era-train']) return;
   const { THREE } = AFRAME;
@@ -58,6 +61,8 @@ export function registerEraTrain(AFRAME) {
       this.token = 0;
       this.s = null; // distance along the track (set from `start` on the first tick)
       this.u = this.data.start; // the same as a share of the loop
+      this.pace = 1; // 0 = standing; eases towards 1 or 0 (see setPaused)
+      this.paused = false;
       this.wheels = [];
       this.matrix = new THREE.Matrix4();
       this.basis = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
@@ -93,6 +98,11 @@ export function registerEraTrain(AFRAME) {
     },
 
     /** The model on the track now, or null while there is none. */
+    /** Brakes to a stop (while the info card is read) or pulls away again, over about half a second. */
+    setPaused(paused) {
+      this.paused = Boolean(paused);
+    },
+
     currentModel() {
       return this.model;
     },
@@ -255,7 +265,8 @@ export function registerEraTrain(AFRAME) {
       const dt = Math.min(delta, 100) / 1000; // no jump after a pause or a background tab
       this.tickSwap(dt * 1000);
       if (this.s === null) this.s = this.data.start * curve.length;
-      const moved = this.data.speed * dt;
+      this.pace = Math.min(1, Math.max(0, this.pace + (this.paused ? -dt : dt) / PACE_S));
+      const moved = this.data.speed * dt * easeInOut(this.pace);
       this.s += moved;
       this.u = (this.s / curve.length) % 1;
 
