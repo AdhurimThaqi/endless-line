@@ -4,6 +4,20 @@ What went wrong while testing with the printed ticket, why, and how it was fixed
 
 ---
 
+## 13.12.2026 · Road and cars broken on the phone; trees in the wrong places
+
+**Seen (phone test):** the village road had jagged edges and vanished into the grass before the tunnels; cars sank into it and nodded; trees stood on the road.
+
+**Why:**
+- The road lay a hair above the low-poly grass. Phones have less depth precision than a laptop, so the grass showed through.
+- Raising the road to the highest ground around it left the cars at plain ground height, so they drove partly under the asphalt. Their tilt came from the bumpy ground, so they nodded.
+- Every tree's position was measured while the scene was still being turned (25° in the 3D view, tipped onto the ticket in AR). The clearing rules for landmarks then checked the wrong trees.
+
+**Fix:**
+- The road follows one smooth height line, flat across like a real road, with a gravel verge down to the grass. It is drawn in front of the grass it lies on (polygon offset).
+- Cars ride that same line, so they can't sink into it and tilt smoothly. Checked over 60 s of driving: never below the asphalt, tilt changes by at most 0.017 rad a step.
+- Tree positions are computed from their own transforms relative to the island, not from world matrices. A browser test checks one tree's position and that it clears for the road.
+
 ## 13.12.2026 · New ticket: the flat design was too poor a target
 
 **Problem:** The island flickered and was easily lost. The high-contrast test ticket tracked better but looked bad.

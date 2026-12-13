@@ -73,15 +73,14 @@ export function registerTrackScenery(AFRAME) {
       const railTop = track?.railTop;
 
       let n = 0;
-      this.model.updateMatrixWorld(true);
-      const box = new THREE.Box3();
       const centre = new THREE.Vector3();
       this.model.traverse((object) => {
         if (!MANAGED.test(object.name)) return;
-        box.setFromObject(object).getCenter(centre);
-        this.model.worldToLocal(centre);
+        const box = boxInModel(THREE, object, this.model);
+        box.getCenter(centre);
         this.items.push({
           at: [centre.x, centre.z], // where it stands, to make room for landmarks
+          box, // its footprint on the island, for the overhead-line masts
           name: object.name,
           object,
           base: object.scale.clone(),
@@ -140,8 +139,7 @@ export function registerTrackScenery(AFRAME) {
 
     buildCatenary(curve, railTop) {
       const size = { trainScale: this.data.trainScale, railTop };
-      this.model.updateMatrixWorld(true);
-      const boxes = this.items.map((item) => new THREE.Box3().setFromObject(item.object));
+      const boxes = this.items.map((item) => item.box);
       const chalets = boxes.filter((_, i) => !clearableForMast(this.items[i].name));
       const room = 0.006 * (this.data.trainScale / 0.12); // free space around a mast
       const near = (box, [x, , z]) =>
@@ -255,6 +253,33 @@ function buildMast(THREE, spot, thick, material) {
 }
 
 /**
+ * An object's bounding box in the island model's own space, from its transforms relative to the
+ * model. Not from world matrices: while the scene is still being set up the 3D view's start turn
+ * or the AR tilt onto the ticket can be half applied, which put every tree in the wrong place for
+ * the landmarks' clearing (trees left standing on the road, phone test 13.12.2026).
+ */
+function boxInModel(THREE, object, model) {
+  const box = new THREE.Box3();
+  const part = new THREE.Box3();
+  const toModel = (node) => {
+    const chain = [];
+    for (let n = node; n && n !== model; n = n.parent) chain.unshift(n);
+    const m = new THREE.Matrix4();
+    for (const link of chain) {
+      link.updateMatrix();
+      m.multiply(link.matrix);
+    }
+    return m;
+  };
+  object.traverse((node) => {
+    if (!node.isMesh) return;
+    if (!node.geometry.boundingBox) node.geometry.computeBoundingBox();
+    box.union(part.copy(node.geometry.boundingBox).applyMatrix4(toModel(node)));
+  });
+  return box;
+}
+
+/**
  * Height of the island's surface at (x, z) in the model's space, found by casting a ray down
  * onto the island and hills; 0 where there is none.
  */
@@ -263,7 +288,8 @@ function groundHeight(THREE, model) {
   model.traverse((node) => {
     if (node.isMesh && GROUND.test(`${node.name} ${node.parent?.name}`) && !/water/.test(node.name)) surfaces.push(node);
   });
-  model.updateMatrixWorld(true);
+  // Parents too: the model and its surfaces must agree on the same, current placement.
+  model.updateWorldMatrix(true, true);
   const raycaster = new THREE.Raycaster();
   const origin = new THREE.Vector3();
   const below = new THREE.Vector3();

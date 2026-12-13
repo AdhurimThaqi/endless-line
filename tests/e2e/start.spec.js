@@ -440,11 +440,28 @@ test.describe('Scenery around the track', () => {
     expect(s.trees).toBeGreaterThanOrEqual(40);
     expect(s.triangles).toBeLessThanOrEqual(15_000);
     expect(s.landmarks).toBeGreaterThanOrEqual(20);
-    expect(s.landmarkTriangles).toBeLessThanOrEqual(6_000);
+    expect(s.landmarkTriangles).toBeLessThanOrEqual(8_000); // the road with its verges is most of it
     expect(s.hasTrack).toBe(false); // the track is built in code
     // Centred on the ticket.
     expect(Math.abs(s.centre[0])).toBeLessThan(0.05);
     expect(Math.abs(s.centre[2])).toBeLessThan(0.05);
+  });
+
+  test('trees make room where they really stand (island space, whatever the view turn)', async ({ page }) => {
+    await page.goto('/');
+    await open3d(page);
+    await expect.poll(() => scenery(page), LOAD_TIMEOUT).not.toBeNull();
+    const tree = () =>
+      page.evaluate(() => {
+        const item = document.querySelector('#scenery').components['track-scenery'].items.find((i) => i.name === 'tree_42');
+        return { at: item.at, target: item.target };
+      });
+    // tree_42 stands by the right tunnel mouth; the 3D view starts turned by 25°, which must not matter.
+    const { at } = await tree();
+    expect(at[0]).toBeCloseTo(0.437, 2);
+    expect(at[1]).toBeCloseTo(0.23, 2);
+    await slider(page).fill('2'); // 1964: the road arrives
+    await expect.poll(async () => (await tree()).target).toBe(0);
   });
 
   test('the scenery follows the era colour mood', async ({ page }) => {

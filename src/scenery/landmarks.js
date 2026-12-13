@@ -29,7 +29,7 @@ export const LANDMARKS = [
   { id: 'station-old', kind: 'station-old', from: 0, until: 2, at: [0.25, 0.222], clear: 0.05 },
   { id: 'water-tower', kind: 'water-tower', from: 0, until: 1, at: [0.13, 0.215], clear: 0.03 },
   { id: 'power-plant', kind: 'power-plant', from: 1, at: [-0.02, -0.255], clear: 0.07 },
-  { id: 'road', kind: 'road', from: 2, at: [-0.15, 0.206], clear: 0, strip: 0.03 }, // at: where its pin stands
+  { id: 'road', kind: 'road', from: 2, at: [-0.15, 0.206], clear: 0, strip: 0.04 }, // at: where its pin stands
   { id: 'lamps', kind: 'lamps', from: 2, at: [0, 0], clear: 0 },
   { id: 'block-1', kind: 'block', from: 3, at: [-0.31, -0.06], turn: 8, clear: 0.065 },
   { id: 'block-2', kind: 'block', from: 3, at: [-0.215, -0.035], turn: -6, clear: 0.065 },
@@ -103,7 +103,11 @@ export function pinOfEra(era) {
 export function clearedByLandmark(point, era, landmarks = LANDMARKS) {
   return landmarks.some((l) => {
     if (!landmarkShown(l, era)) return false;
-    if (l.strip) return distanceToRoad(point) < l.strip;
+    if (l.strip) {
+      // The band along the road, and a bit more round the tunnel mouths.
+      const ends = [ROAD_POINTS[0], ROAD_POINTS.at(-1)];
+      return distanceToRoad(point) < l.strip || ends.some(([x, z]) => Math.hypot(point[0] - x, point[1] - z) < 0.065);
+    }
     return l.clear > 0 && Math.hypot(point[0] - l.at[0], point[1] - l.at[1]) < l.clear;
   });
 }

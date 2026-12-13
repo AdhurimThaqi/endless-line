@@ -32,24 +32,70 @@ export const COLORS = {
   hay: '#cfa94f',
   concrete: '#b9b6ae',
   green: '#4caf6a',
+  verge: '#8b8f78', // gravel shoulder: between asphalt and grass
 };
 
-const LIFT = 0.002; // road surface above the grass
+const LIFT = 0.0018; // road surface above the highest grass under it
 const TUNNEL = 0.022; // length of road inside each tunnel
+const VERGE = 0.0045; // gravel shoulder each side, sloping down to the grass
+const PROFILE_STEP = 0.004;
+
+/**
+ * The road's height along its length: one smooth line both the asphalt and the cars follow, so a
+ * car can never sink into the road or nod on the low-poly grass (phone test 13.12.2026). It runs
+ * over the highest ground across the road's width, smoothed along it like a real road bed.
+ */
+const profiles = new WeakMap();
+function roadProfile(path, ground) {
+  if (profiles.has(ground)) return profiles.get(ground);
+  const n = Math.ceil(path.length / PROFILE_STEP);
+  const raw = [];
+  for (let i = 0; i <= n; i++) {
+    const p = path.at((i / n) * path.length);
+    let high = -Infinity;
+    for (const across of [-1.1, 0, 1.1]) {
+      high = Math.max(high, ground(p.x - p.dz * across * (ROAD.width / 2), p.z + p.dx * across * (ROAD.width / 2)));
+    }
+    raw.push(high);
+  }
+  // Keep the highest point within 6 steps, then average 3 times over ±2 steps: the averaging
+  // reaches 6 steps at most, so the bed stays above every bump without kinks.
+  const widen = raw.map((_, i) => Math.max(...raw.slice(Math.max(0, i - 6), i + 7)));
+  let smooth = widen;
+  for (let pass = 0; pass < 3; pass++) {
+    smooth = smooth.map((_, i) => {
+      const part = smooth.slice(Math.max(0, i - 2), i + 3);
+      return part.reduce((sum, v) => sum + v, 0) / part.length;
+    });
+  }
+  const heights = smooth.map((v) => v + LIFT);
+  const at = (d) => {
+    const f = Math.min(n, Math.max(0, (d / path.length) * n));
+    const i = Math.min(n - 1, Math.floor(f));
+    return heights[i] + (heights[i + 1] - heights[i]) * (f - i);
+  };
+  const profile = { height: at, slope: (d) => (at(d + 0.006) - at(d - 0.006)) / 0.012 };
+  profiles.set(ground, profile);
+  return profile;
+}
 
 /** Puts a vehicle (long side along local x) at distance d on the road, on its lane's side. */
-function driveOnRoad(vehicle, path, ground, d, lane) {
-  const snap = (v) => Math.round(v * 400) / 400; // reuse cached ground samples
+function driveOnRoad(vehicle, path, profile, d, lane) {
   const p = path.at(d);
   const side = lane === 0 ? 1 : -1; // drive on the right
-  const x = p.x - p.dz * 0.0052 * side;
-  const z = p.z + p.dx * 0.0052 * side;
-  const ahead = path.at(d + 0.006 * side);
-  const behind = path.at(d - 0.006 * side);
-  const rise = ground(snap(ahead.x), snap(ahead.z)) - ground(snap(behind.x), snap(behind.z));
-  vehicle.position.set(x, ground(snap(x), snap(z)) + LIFT, z);
-  vehicle.rotation.set(0, Math.atan2(-p.dz * side, p.dx * side), Math.atan2(rise, 0.012), 'YXZ');
+  vehicle.position.set(p.x - p.dz * 0.0052 * side, profile.height(d) + 0.0005, p.z + p.dx * 0.0052 * side);
+  vehicle.rotation.set(0, Math.atan2(-p.dz * side, p.dx * side), Math.atan(profile.slope(d) * side), 'YXZ');
   vehicle.visible = d > TUNNEL * 0.75 && d < path.length - TUNNEL * 0.75; // hidden in the tunnels
+}
+
+/** A small car, long side along x, wheels (a dark underbody) on the road. */
+function makeCar({ box, group }, color) {
+  return group(
+    box(0.0128, 0.0016, 0.0066, COLORS.tunnel, 0, 0), // wheels and underbody
+    box(0.015, 0.0038, 0.0074, color, 0, 0.0013),
+    box(0.0082, 0.0038, 0.0066, color, -0.0013, 0.0051),
+    box(0.0084, 0.0024, 0.0068, COLORS.window, -0.0013, 0.0058), // window band
+  );
 }
 
 export const BLOCK_HEIGHTS = { 'block-1': 0.085, 'block-2': 0.06, 'block-3': 0.07, 'block-4': 0.095 };
@@ -217,48 +263,47 @@ const BUILDERS = {
   road({ box, group, material, THREE }, _landmark, { ground }) {
     const path = roadPath();
     const half = ROAD.width / 2;
-    const lift = LIFT;
-    const step = 0.004;
-    const count = Math.ceil(path.length / step);
-    // The grass is low-poly: between two samples a facet can rise above a straight line. Take the
-    // highest ground around each corner, so the road never dips under a slope or a corner hill.
-    const top = (x, z) => {
-      const r = 0.003;
-      return Math.max(ground(x, z), ground(x + r, z), ground(x - r, z), ground(x, z + r), ground(x, z - r));
-    };
-    // And draw it on top of the grass it lies on: phones have little depth precision at this
-    // scale, which made the grass flicker through ("the road is broken", phone test 13.12.2026).
+    const profile = roadProfile(path, ground);
+    const count = Math.ceil(path.length / PROFILE_STEP);
+    // Drawn on top of the grass it lies on: phones have little depth precision at this scale.
     const onTop = { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 };
-    /** A strip of the given half-width along the road, hugging the ground. */
-    const strip = (from, to, w, y, color, skip) => {
+    /**
+     * A band along the road between two offsets from its centre line (negative: left). `y(d, w)`
+     * gives each edge's height; flat across the road, sloping down for the verges.
+     */
+    const band = (from, to, inner, outer, y, color, skip) => {
       const positions = [];
       for (let i = 0; i < count; i++) {
         const d0 = (i / count) * path.length;
         const d1 = ((i + 1) / count) * path.length;
         if (d0 < from || d1 > to || skip?.(d0)) continue;
-        const quad = [d0, d1].flatMap((d) => {
+        const [a0, a1, b0, b1] = [d0, d1].flatMap((d) => {
           const p = path.at(d);
-          const nx = -p.dz;
-          const nz = p.dx;
-          return [-1, 1].map((side) => {
-            const x = p.x + nx * w * side;
-            const z = p.z + nz * w * side;
-            return [x, top(x, z) + y, z];
+          return [inner, outer].map((w) => {
+            const x = p.x - p.dz * w;
+            const z = p.z + p.dx * w;
+            return [x, y(d, w, x, z), z];
           });
         });
-        const [a0, a1, b0, b1] = quad; // a: near end, b: far end; 0: left, 1: right
-        positions.push(...a0, ...a1, ...b0, ...a1, ...b1, ...b0); // facing up
+        // Wound to face up whichever side of the centre the band is on.
+        if (outer > inner) positions.push(...a0, ...a1, ...b0, ...a1, ...b1, ...b0);
+        else positions.push(...a0, ...b0, ...a1, ...a1, ...b0, ...b1);
       }
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
       geometry.computeVertexNormals();
       return new THREE.Mesh(geometry, material(color, onTop));
     };
+    const flat = (d) => profile.height(d);
+    // The verge meets the grass just below its surface, so no gap shows where the ground dips.
+    const verge = (d, w, x, z) => (Math.abs(w) <= half ? flat(d) : Math.min(flat(d), ground(x, z) - 0.0004));
     const inside = TUNNEL;
     const g = group(
-      strip(0, path.length, half, lift, COLORS.asphalt),
+      band(0, path.length, -half, half, flat, COLORS.asphalt),
+      band(0, path.length, half, half + VERGE, verge, COLORS.verge),
+      band(0, path.length, -half, -half - VERGE, verge, COLORS.verge),
       // Dashed centre line, kept out of the tunnels.
-      strip(inside, path.length - inside, 0.0007, lift + 0.0004, COLORS.white, (d) => d % 0.03 > 0.016),
+      band(inside, path.length - inside, -0.0007, 0.0007, (d) => flat(d) + 0.0003, COLORS.white, (d) => d % 0.03 > 0.016),
     );
     // A tunnel portal at each end, set into a rocky knoll in the corner hills.
     for (const end of [0, path.length]) {
@@ -288,12 +333,7 @@ const BUILDERS = {
       { color: COLORS.blue, lane: 1, offset: 0.23 },
       { color: COLORS.white, lane: 1, offset: 0.74 },
     ].map((c) => {
-      const body = group(
-        box(0.015, 0.0045, 0.0075, c.color, 0, 0.0012),
-        box(0.008, 0.004, 0.0068, c.color, -0.0012, 0.0057),
-        box(0.0084, 0.0026, 0.007, COLORS.window, -0.0012, 0.0062),
-      );
-      const car = group(body);
+      const car = group(makeCar({ box, group }, c.color));
       car.userData = { ...c, moving: true };
       g.add(car);
       return car;
@@ -301,7 +341,7 @@ const BUILDERS = {
     const animate = (seconds) => {
       for (const car of cars) {
         const { lane, offset } = car.userData;
-        driveOnRoad(car, path, ground, carDistance(seconds, offset, lane, path.length), lane);
+        driveOnRoad(car, path, profile, carDistance(seconds, offset, lane, path.length), lane);
       }
     };
     animate(0);
@@ -410,9 +450,11 @@ const BUILDERS = {
   },
 
   bus({ box, group }, _landmark, { ground }) {
-    // A regional bus joins the cars, slower than them.
+    // A regional bus joins the cars, in the gap between the two cars of its lane, at their speed.
     const path = roadPath();
+    const profile = roadProfile(path, ground);
     const body = group(
+      box(0.026, 0.0016, 0.0076, COLORS.tunnel, 0, 0), // wheels and underbody
       box(0.03, 0.0085, 0.0085, COLORS.white, 0, 0.0014),
       box(0.03, 0.0022, 0.0087, COLORS.red, 0, 0.0014), // red skirt
       box(0.026, 0.003, 0.0088, COLORS.window, -0.001, 0.0058), // window band
@@ -422,7 +464,7 @@ const BUILDERS = {
     const bus = group(body);
     bus.userData.moving = true;
     const animate = (seconds) => {
-      driveOnRoad(bus, path, ground, carDistance(seconds, 0.35, 0, path.length, 0.035), 0);
+      driveOnRoad(bus, path, profile, carDistance(seconds, 0.485, 1, path.length), 1);
     };
     animate(0);
     return { group: group(bus), top: 0.03, rise: true, animate, absolute: true };
