@@ -11,6 +11,7 @@ import { loadLibraries } from './load-libs.js';
 import { buildScene, destroyScene } from './scene/build-scene.js';
 import { createEraState } from './state.js';
 import { createInfoCard } from './ui/info-card.js';
+import { createLandmarkPin } from './ui/landmark-pin.js';
 import { createInspectView } from './inspect/inspect-view.js';
 import { isTap } from './inspect/view-limits.js';
 import { createTimeline } from './ui/timeline.js';
@@ -81,6 +82,13 @@ const inspect = createInspectView({
   },
 });
 const hud = document.getElementById('hud');
+
+// The current era's landmark pin: tap for a fact. Not while something else is in front.
+createLandmarkPin({
+  getScene: () => scene,
+  era: () => state.index,
+  blocked: () => card.isOpen || inspect.isOpen || Boolean(scanGuide.state) || hud.hidden,
+}).start();
 
 inspect.onOpen(() => {
   timeline.stop();

@@ -76,6 +76,7 @@ Legend: ✅ done · 🟡 in progress · ⏳ not started
 | 02.12.2026 | **After the third feedback:** on the turntable the sleepers scroll under the train and its wheels turn, so it looks like it's driving (the "illusion of movement"); A-Frame's VR button removed |
 | 08.12.2026 | **Close-ups and tracking:** pinch to zoom in AR (zooms the camera instead of leaning in, which blurred the picture); continuous focus; the camera restarts after switching apps; tap to focus; a scan guide that shows what to point at; the target is now lost when too few of its points match; two test targets (`?target=test`, `?target=random`); the timeline appears only once the ticket is found (UX stages Scan → Travel in time) and invites the first drag; steadier tracking when zoomed in; sound dropped |
 | 09.12.2026 | **Public site on GitHub Pages:** https://adhurimthaqi.github.io/endless-line/ (repository [AdhurimThaqi/endless-line](https://github.com/AdhurimThaqi/endless-line)) |
+| 13.12.2026 | **New ticket and a valley that grows:** illustrated ticket as the only AR target; verified train facts; each era brings a landmark (station and water tower, hydropower plant, road with cars, apartment blocks, wind turbines) with a pin to tap for a short fact |
 
 ### What comes next
 

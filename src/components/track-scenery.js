@@ -4,12 +4,16 @@
 //
 // The island changes with the era (src/scenery/era-scenery.js): chalets are built, trees
 // cleared, gardens bloom, and from 1919 an overhead line (src/track/catenary.js) stands along
-// the track. Objects grow out of / sink into the ground, one after another, when the era changes.
+// the track. Each era also brings a landmark built in code (src/scenery/landmarks.js): station,
+// water tower, power plant, road with cars, apartment blocks, wind turbines. Trees and bushes
+// make room for them. Objects grow out of / sink into the ground, one after another.
 //
 // Pure decoration: it loads alongside the first train and the app works without it. Emits
 // 'model-loaded' (bubbles) so era-mood gives its materials the era's colour mood.
 
 import { catenaryInEra, clearableForMast, rank, shownInEra } from '../scenery/era-scenery.js';
+import { LANDMARKS, clearedByLandmark, landmarkShown, pinOfEra } from '../scenery/landmarks.js';
+import { buildLandmark } from '../scenery/landmark-meshes.js';
 import { mastSpots, wirePoints } from '../track/catenary.js';
 import { DEFAULT_TRAIN_SCALE } from '../train-scale.js';
 
@@ -17,6 +21,8 @@ const GROW_MS = 450; // one object growing or sinking
 const STAGGER_MS = 500; // spread of the start times over all objects
 const MANAGED = /^(chalet|tree|flowers|bush|rock)_\d+$/;
 const MAST_COLOR = '#5d646b';
+const LANDMARK_WAIT_MS = 350; // landmarks rise once the first trees have made room
+const GROUND = /island|hill/; // meshes the landmarks stand on (named decor_island… after `npm run scenery`)
 
 export function registerTrackScenery(AFRAME) {
   if (AFRAME.components['track-scenery']) return;
@@ -32,8 +38,9 @@ export function registerTrackScenery(AFRAME) {
 
     init() {
       this.model = null;
-      this.items = []; // { object, base: Vector3, value, target, wait, delay, name }
+      this.items = []; // { object, base: Vector3, value, target, wait, delay, name, at?, landmark?, rise? }
       this.catenary = null;
+      this.seconds = 0;
       if (!this.data.src) return;
       new THREE.GLTFLoader().loadAsync(this.data.src).then(
         (gltf) => {
@@ -66,9 +73,15 @@ export function registerTrackScenery(AFRAME) {
       const railTop = track?.railTop;
 
       let n = 0;
+      this.model.updateMatrixWorld(true);
+      const box = new THREE.Box3();
+      const centre = new THREE.Vector3();
       this.model.traverse((object) => {
         if (!MANAGED.test(object.name)) return;
+        box.setFromObject(object).getCenter(centre);
+        this.model.worldToLocal(centre);
         this.items.push({
+          at: [centre.x, centre.z], // where it stands, to make room for landmarks
           name: object.name,
           object,
           base: object.scale.clone(),
@@ -81,7 +94,48 @@ export function registerTrackScenery(AFRAME) {
       });
 
       if (curve && railTop !== undefined) this.buildCatenary(curve, railTop);
+      this.buildLandmarks();
       this.retarget(true);
+    },
+
+    /** The landmarks of every era, standing on the island's surface. */
+    buildLandmarks() {
+      const ground = groundHeight(THREE, this.model);
+      const context = { ground, landmarks: LANDMARKS };
+      LANDMARKS.forEach((landmark, i) => {
+        const built = buildLandmark(THREE, landmark, context);
+        const { group } = built;
+        if (!built.absolute) group.position.set(landmark.at[0], ground(landmark.at[0], landmark.at[1]), landmark.at[1]);
+        const pin = new THREE.Object3D();
+        pin.position.set(0, built.top, 0);
+        if (built.absolute) pin.position.set(landmark.at[0], built.top, landmark.at[1]);
+        group.add(pin);
+        this.model.add(group);
+        this.items.push({
+          name: landmark.id,
+          landmark,
+          object: group,
+          base: group.scale.clone(),
+          rise: built.rise,
+          animate: built.animate,
+          pin,
+          value: 1,
+          target: 1,
+          wait: 0,
+          delay: LANDMARK_WAIT_MS + rank(i, 0.2) * STAGGER_MS * 0.6,
+        });
+      });
+    },
+
+    /**
+     * Screen-space anchor of the current era's pin: the world position of the top of its
+     * landmark, or null while it isn't standing (yet).
+     */
+    pinAnchor(out) {
+      const pin = pinOfEra(this.data.era);
+      const item = pin && this.items.find((i) => i.landmark?.id === pin.landmark);
+      if (!item || item.value < 0.98 || item.target !== 1) return null;
+      return item.pin.getWorldPosition(out);
     },
 
     buildCatenary(curve, railTop) {
@@ -100,6 +154,8 @@ export function registerTrackScenery(AFRAME) {
       const masts = [];
       for (const spot of mastSpots(curve, size)) {
         if (chalets.some((box) => near(box, spot.base))) continue; // never through a house
+        const [mx, , mz] = spot.base;
+        if (LANDMARKS.some((l) => l.clear > 0 && Math.hypot(mx - l.at[0], mz - l.at[1]) < l.clear + room)) continue; // nor a station
         boxes.forEach((box, i) => {
           if (clearableForMast(this.items[i].name) && near(box, spot.base)) this.items[i].mast = true;
         });
@@ -121,8 +177,13 @@ export function registerTrackScenery(AFRAME) {
       const { era } = this.data;
       const lineUp = catenaryInEra(era);
       for (const item of this.items) {
-        item.target = shownInEra(item.name, era) && !(lineUp && item.mast) ? 1 : 0;
-        item.wait = instant ? 0 : item.delay;
+        if (item.landmark) item.target = landmarkShown(item.landmark, era) ? 1 : 0;
+        else {
+          const room = clearableForMast(item.name) && clearedByLandmark(item.at, era);
+          item.target = shownInEra(item.name, era) && !(lineUp && item.mast) && !room ? 1 : 0;
+        }
+        // Landmarks leave at once (before the island regrows) and arrive after it made room.
+        item.wait = instant || (item.landmark && item.target === 0) ? 0 : item.delay;
         if (instant) this.apply(item, item.target);
       }
       if (this.catenary) {
@@ -134,8 +195,9 @@ export function registerTrackScenery(AFRAME) {
 
     apply(item, value) {
       item.value = value;
-      const s = easeOutBack(value);
-      item.object.scale.copy(item.base).multiplyScalar(Math.max(0.0001, s));
+      const s = Math.max(0.0001, easeOutBack(value));
+      if (item.rise) item.object.scale.set(item.base.x, item.base.y * s, item.base.z); // grows up out of the ground
+      else item.object.scale.copy(item.base).multiplyScalar(s);
       item.object.visible = value > 0.001;
     },
 
@@ -151,7 +213,9 @@ export function registerTrackScenery(AFRAME) {
     tick(time, delta) {
       const dt = Math.min(delta, 100);
       const step = dt / GROW_MS;
+      this.seconds += dt / 1000;
       for (const item of this.items) {
+        if (item.animate && item.object.visible) item.animate(this.seconds);
         if (item.value === item.target) continue;
         if (item.wait > 0) {
           item.wait -= dt;
@@ -188,6 +252,34 @@ function buildMast(THREE, spot, thick, material) {
   arm.rotation.y = -Math.atan2(dz, dx);
   mast.add(arm);
   return mast;
+}
+
+/**
+ * Height of the island's surface at (x, z) in the model's space, found by casting a ray down
+ * onto the island and hills; 0 where there is none.
+ */
+function groundHeight(THREE, model) {
+  const surfaces = [];
+  model.traverse((node) => {
+    if (node.isMesh && GROUND.test(`${node.name} ${node.parent?.name}`) && !/water/.test(node.name)) surfaces.push(node);
+  });
+  model.updateMatrixWorld(true);
+  const raycaster = new THREE.Raycaster();
+  const origin = new THREE.Vector3();
+  const below = new THREE.Vector3();
+  const down = new THREE.Vector3();
+  const cache = new Map();
+  return (x, z) => {
+    const key = `${x.toFixed(3)},${z.toFixed(3)}`;
+    if (cache.has(key)) return cache.get(key);
+    model.localToWorld(origin.set(x, 1, z));
+    model.localToWorld(below.set(x, 0, z));
+    raycaster.set(origin, down.subVectors(below, origin).normalize());
+    const hit = raycaster.intersectObjects(surfaces, false)[0];
+    const y = hit ? model.worldToLocal(hit.point.clone()).y : 0;
+    cache.set(key, y);
+    return y;
+  };
 }
 
 function approach(value, target, step) {

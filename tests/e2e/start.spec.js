@@ -458,9 +458,9 @@ test.describe('F6 · info card', () => {
     await page.goto('/');
     await open3d(page);
     await expect(infoButton(page)).toBeVisible();
-    const box = await infoButton(page).boundingBox();
-    expect(box.width).toBeGreaterThanOrEqual(44);
-    expect(box.height).toBeGreaterThanOrEqual(44);
+    // Measured once the timeline has finished sliding in (mid-animation it is a hair smaller).
+    const size = async () => (await infoButton(page).boundingBox()) ?? { width: 0, height: 0 };
+    await expect.poll(async () => Math.min((await size()).width, (await size()).height)).toBeGreaterThanOrEqual(44);
     await infoButton(page).click();
     await expect(card(page)).toBeVisible();
     await expect(page.locator('#info-era')).toHaveText('Era 1 of 5 · 1902');
@@ -959,4 +959,27 @@ test('pages declare their dark colours, so browser dark modes (Samsung Internet)
     await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute('content', 'dark');
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe('dark');
   }
+});
+
+test('landmark pin: follows the era, a tap shows its fact, a tap elsewhere closes it', async ({ page }) => {
+  await page.goto('/');
+  await open3d(page);
+  const pin = page.locator('#landmark-pin .landmark-pin-body');
+  const bubble = page.locator('#landmark-bubble');
+  await expect(pin).toBeVisible(LOAD_TIMEOUT);
+  await expect(pin).toHaveText('Water stop');
+  const box = await pin.boundingBox();
+  expect(box.height + 16).toBeGreaterThanOrEqual(44); // label plus its invisible tap margin
+  await pin.click();
+  await expect(bubble).toBeVisible();
+  await expect(bubble).toContainText('water towers');
+  await page.mouse.click(5, 300);
+  await expect(bubble).toBeHidden();
+
+  await page.locator('#timeline-slider').fill('2');
+  await expect(pin).toHaveText('The car arrives', LOAD_TIMEOUT);
+
+  // Not over the info card.
+  await page.locator('#info-open').click();
+  await expect(pin).toBeHidden();
 });

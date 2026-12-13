@@ -186,6 +186,14 @@
           </div>
         </div>
       </div>
+      <!-- The landmark of the current era: a pin that follows it, tap for a fact (src/ui/landmark-pin.js) -->
+      <button id="landmark-pin" class="landmark-pin" type="button" aria-expanded="false" aria-controls="landmark-bubble" hidden>
+        <span class="landmark-pin-body"><span class="landmark-pin-dot" aria-hidden="true"></span><span class="landmark-pin-label"></span></span>
+      </button>
+      <div id="landmark-bubble" class="landmark-bubble" role="status" hidden>
+        <p class="landmark-bubble-title"></p>
+        <p class="landmark-bubble-text"></p>
+      </div>
       <!-- Tap to focus: a ring where the camera focuses -->
       <span id="focus-ring" class="focus-ring" hidden></span>
       <!-- AR pinch zoom (src/ar/camera-zoom.js): shows the zoom, tap to go back to 1× -->
