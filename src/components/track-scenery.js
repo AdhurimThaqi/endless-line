@@ -22,6 +22,8 @@ const STAGGER_MS = 500; // spread of the start times over all objects
 const MANAGED = /^(chalet|tree|flowers|bush|rock)_\d+$/;
 const MAST_COLOR = '#5d646b';
 const LANDMARK_WAIT_MS = 350; // landmarks rise once the first trees have made room
+// Build-up timings (ms from the start; see buildUp).
+const BUILD = { groundMs: 700, mountains: 300, track: 450, trackMs: 800, items: 900, sweep: 1500, train: 2700 };
 const GROUND = /island|hill/; // meshes the landmarks stand on (named decor_island… after `npm run scenery`)
 
 export function registerTrackScenery(AFRAME) {
@@ -191,6 +193,46 @@ export function registerTrackScenery(AFRAME) {
       }
     },
 
+    /**
+     * The island builds itself up out of the ticket (first reveal, 14.12.2026): the ground rises
+     * like a pop-up book, then the mountains, the track and viaduct grow up, the village, trees,
+     * cows and the era's landmarks pop in sweeping from left to right, then the train arrives.
+     * Uses the same grow animation as an era change. Returns its length in ms.
+     */
+    buildUp() {
+      if (!this.model) return 0;
+      const content = this.el.parentNode;
+      const track = content?.querySelector?.('#track')?.object3D ?? null;
+      const train = content?.querySelector?.('#train')?.components['era-train'] ?? null;
+      for (const item of this.items) {
+        if (item.target === 0) continue;
+        this.apply(item, 0);
+        const x = item.landmark?.at?.[0] ?? item.at?.[0] ?? 0;
+        const sweep = Math.min(1, Math.max(0, (x + 0.55) / 1.1));
+        item.wait = item.landmark?.id === 'mountains' ? BUILD.mountains : BUILD.items + sweep * BUILD.sweep + rank(item.name.length, 0.4) * 120;
+      }
+      if (this.catenary?.target === 1) {
+        this.applyCatenary(0);
+        this.catenary.wait = BUILD.items + BUILD.sweep;
+      }
+      this.intro = { t: 0, model: this.model.scale.clone(), track, trackScale: track?.scale.clone() };
+      this.applyIntro();
+      train?.arrive(BUILD.train);
+      return BUILD.train + 600;
+    },
+
+    applyIntro() {
+      const { t, model, track, trackScale } = this.intro;
+      const ground = easeOutCubic(Math.min(1, t / BUILD.groundMs));
+      this.model.scale.set(model.x, model.y * Math.max(0.02, ground), model.z);
+      if (track) {
+        const rise = easeOutCubic(Math.min(1, Math.max(0, (t - BUILD.track) / BUILD.trackMs)));
+        track.scale.set(trackScale.x, trackScale.y * Math.max(0.001, rise), trackScale.z);
+        track.visible = rise > 0;
+      }
+      if (t >= BUILD.track + BUILD.trackMs && t >= BUILD.groundMs) this.intro = null;
+    },
+
     apply(item, value) {
       item.value = value;
       const s = Math.max(0.0001, easeOutBack(value));
@@ -210,6 +252,10 @@ export function registerTrackScenery(AFRAME) {
 
     tick(time, delta) {
       const dt = Math.min(delta, 100);
+      if (this.intro) {
+        this.intro.t += dt;
+        this.applyIntro();
+      }
       const step = dt / GROW_MS;
       this.seconds += dt / 1000;
       for (const item of this.items) {

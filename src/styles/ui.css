@@ -743,6 +743,56 @@ body.is-xr {
   height: 20px;
 }
 
+/* Sound and Info share the timeline's top-right corner. */
+.timeline-actions {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.timeline-actions .info-btn {
+  position: static;
+}
+
+.sound-btn {
+  display: inline-grid;
+  place-items: center;
+  width: var(--tap-size);
+  height: var(--tap-size);
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 50%;
+  background: var(--surface-color);
+  color: var(--text-color);
+  cursor: pointer;
+}
+
+.sound-btn svg {
+  width: 22px;
+  height: 22px;
+}
+
+.sound-btn .sound-off,
+.sound-btn.is-muted .sound-waves {
+  display: none;
+}
+
+.sound-btn.is-muted .sound-off {
+  display: inline;
+}
+
+.sound-btn.is-muted {
+  color: var(--text-muted);
+}
+
+.sound-btn:focus-visible {
+  outline: 3px solid var(--accent-color);
+  outline-offset: 3px;
+}
+
 .info-btn:focus-visible,
 .sheet-close:focus-visible {
   outline: 3px solid var(--accent-color);

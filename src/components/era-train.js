@@ -103,6 +103,29 @@ export function registerEraTrain(AFRAME) {
       this.paused = Boolean(paused);
     },
 
+    /**
+     * Build-up (src/components/track-scenery.js buildUp): the train is gone until `afterMs`, then
+     * pops onto the rails where it stands and pulls away.
+     */
+    arrive(afterMs) {
+      this.arrival = { wait: afterMs, t: 0 };
+      this.pace = 0;
+      this.group.scale.setScalar(0.001);
+    },
+
+    tickArrival(ms) {
+      const a = this.arrival;
+      if (!a) return;
+      this.pace = 0; // standing until it is there
+      if (a.wait > 0) {
+        a.wait -= ms;
+        return;
+      }
+      a.t = Math.min(1, a.t + ms / IN_MS);
+      this.group.scale.setScalar(this.data.scale * Math.max(0.001, easeOutBack(a.t)));
+      if (a.t === 1) this.arrival = null; // then it pulls away (pace eases up)
+    },
+
     currentModel() {
       return this.model;
     },
@@ -264,6 +287,7 @@ export function registerEraTrain(AFRAME) {
       if (!curve) return;
       const dt = Math.min(delta, 100) / 1000; // no jump after a pause or a background tab
       this.tickSwap(dt * 1000);
+      this.tickArrival(dt * 1000);
       if (this.s === null) this.s = this.data.start * curve.length;
       this.pace = Math.min(1, Math.max(0, this.pace + (this.paused ? -dt : dt) / PACE_S));
       const moved = this.data.speed * dt * easeInOut(this.pace);

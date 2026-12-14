@@ -41,6 +41,24 @@ export const LANDMARKS = [
   { id: 'turbine-3', kind: 'turbine', from: 4, at: [0.475, -0.25], clear: 0.03 },
   { id: 'solar', kind: 'solar', from: 4, at: [0, 0], clear: 0 }, // panels on the blocks' roofs
   { id: 'playground', kind: 'playground', from: 4, at: [-0.255, 0.014], turn: -4, clear: 0.035 },
+  // As on the ticket's picture, in every era: cows behind a fence in front, the church by the
+  // lake, snowy peaks behind (added 14.12.2026).
+  {
+    id: 'pasture', kind: 'pasture', from: 0, at: [0, 0.15], clear: 0, box: [0.075, 0.035],
+    size: [0.062, 0.026],
+    // x, z, heading, grazing, bell
+    cows: [[-0.036, -0.006, 0.3, true, false], [-0.008, 0.011, 2.9, false, true], [0.022, -0.01, -0.5, true, false], [0.042, 0.012, 3.6, true, false]],
+  },
+  { id: 'church', kind: 'church', from: 0, at: [0.165, -0.095], turn: 10, clear: 0.042 },
+  {
+    id: 'mountains', kind: 'mountains', from: 0, at: [-0.3, -0.27], clear: 0, box: [0.5, 0.05], boxAt: [0, -0.275],
+    // x, z, height, base radius, turn: two groups either side of the power plant (x -0.1 … 0.06)
+    peaks: [
+      [-0.43, -0.262, 0.088, 0.05, 0.3], [-0.35, -0.272, 0.131, 0.06, 0.9], [-0.255, -0.266, 0.106, 0.055, 0.1],
+      [-0.165, -0.275, 0.081, 0.045, 0.6], [0.125, -0.272, 0.094, 0.05, 0.4], [0.215, -0.268, 0.138, 0.06, 0.2],
+      [0.305, -0.27, 0.11, 0.055, 0.8], [0.39, -0.262, 0.077, 0.045, 0.5],
+    ],
+  },
   { id: 'meadow', kind: 'meadow', from: 0, until: 1, at: [0.452, 0.125], clear: 0.068 },
   { id: 'boat-row', kind: 'boat', from: 0, until: 2, at: [0.245, -0.005], clear: 0 },
   { id: 'boat-sail', kind: 'boat', from: 3, at: [0.245, -0.005], clear: 0 },
@@ -108,6 +126,11 @@ export function clearedByLandmark(point, era, landmarks = LANDMARKS) {
       const ends = [ROAD_POINTS[0], ROAD_POINTS.at(-1)];
       return distanceToRoad(point) < l.strip || ends.some(([x, z]) => Math.hypot(point[0] - x, point[1] - z) < 0.065);
     }
+    if (l.box) {
+      // A rectangle (half sizes) round boxAt, or round `at`.
+      const [cx, cz] = l.boxAt ?? l.at;
+      return Math.abs(point[0] - cx) < l.box[0] && Math.abs(point[1] - cz) < l.box[1];
+    }
     return l.clear > 0 && Math.hypot(point[0] - l.at[0], point[1] - l.at[1]) < l.clear;
   });
 }
@@ -119,8 +142,9 @@ export function clearedByLandmark(point, era, landmarks = LANDMARKS) {
  * [x, z] control points; the chalets stand at (-0.06, 0.245) and (0.02, 0.235).
  */
 export const ROAD_POINTS = [
-  [-0.455, 0.212],
-  [-0.39, 0.222],
+  // Both ends lie inside the tunnel rocks, at the foot of the corner hills (not up their slopes,
+  // where the grass showed through the road on phones).
+  [-0.405, 0.219],
   [-0.31, 0.224],
   [-0.23, 0.214],
   [-0.15, 0.206],
@@ -130,8 +154,7 @@ export const ROAD_POINTS = [
   [0.17, 0.236],
   [0.25, 0.25],
   [0.33, 0.248],
-  [0.4, 0.232],
-  [0.455, 0.222],
+  [0.405, 0.229],
 ];
 export const ROAD = { width: 0.02 };
 

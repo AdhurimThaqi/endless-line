@@ -33,10 +33,19 @@ export const COLORS = {
   concrete: '#b9b6ae',
   green: '#4caf6a',
   verge: '#8b8f78', // gravel shoulder: between asphalt and grass
+  cowWhite: '#f1ede4',
+  cowBrown: '#8a4a26',
+  cowPink: '#e2a3a0',
+  cowHoof: '#3a2e28',
+  cowHorn: '#e9dcc0',
+  spire: '#4f8d78', // the church's copper-green spire, as on the ticket
+  snow: '#f7f8fb',
+  mountain: '#8e949c',
+  mountainDark: '#6f757e',
 };
 
 const LIFT = 0.0018; // road surface above the highest grass under it
-const TUNNEL = 0.022; // length of road inside each tunnel
+const TUNNEL = 0.03; // road inside each tunnel: the portal stands this far from the road's end
 const VERGE = 0.0045; // gravel shoulder each side, sloping down to the grass
 const PROFILE_STEP = 0.004;
 
@@ -85,7 +94,9 @@ function driveOnRoad(vehicle, path, profile, d, lane) {
   const side = lane === 0 ? 1 : -1; // drive on the right
   vehicle.position.set(p.x - p.dz * 0.0052 * side, profile.height(d) + 0.0005, p.z + p.dx * 0.0052 * side);
   vehicle.rotation.set(0, Math.atan2(-p.dz * side, p.dx * side), Math.atan(profile.slope(d) * side), 'YXZ');
-  vehicle.visible = d > TUNNEL * 0.75 && d < path.length - TUNNEL * 0.75; // hidden in the tunnels
+  // Switched off only deep inside the rock: through the portal they drive into the dark opening.
+  const deep = TUNNEL - 0.016;
+  vehicle.visible = d > deep && d < path.length - deep;
 }
 
 /** A small car, long side along x, wheels (a dark underbody) on the road. */
@@ -197,6 +208,62 @@ function makeKit(THREE) {
 }
 
 const BUILDERS = {
+  pasture(kit, landmark, { ground }) {
+    // The cows behind a wooden fence in the foreground of the ticket's picture.
+    const { group } = kit;
+    const [ax, az] = landmark.at;
+    const base = ground(ax, az);
+    const h = (x, z) => ground(ax + x, az + z) - base;
+    const [hx, hz] = landmark.size;
+    const g = group(fence(kit, hx, hz, h, 0));
+    for (const [x, z, turn, grazing, bell] of landmark.cows) {
+      const cow = makeCow(kit, { grazing, bell });
+      cow.position.set(x, h(x, z), z);
+      cow.rotation.y = turn;
+      g.add(cow);
+    }
+    return { group: g, top: 0.03, rise: true };
+  },
+
+  church({ box, roof, group, THREE, material }, landmark) {
+    // The white village church with its tall copper-green spire, as on the ticket.
+    const nave = group(
+      box(0.03, 0.019, 0.018, COLORS.white),
+      roof(0.032, 0.012, 0.022, COLORS.roof, 0, 0.019, 0),
+      box(0.004, 0.009, 0.001, COLORS.window, -0.006, 0.006, 0.009),
+      box(0.004, 0.009, 0.001, COLORS.window, 0.004, 0.006, 0.009),
+    );
+    const tower = group(box(0.011, 0.036, 0.011, COLORS.white), box(0.0046, 0.0046, 0.001, COLORS.window, 0, 0.027, 0.0056)); // clock
+    tower.position.set(0.019, 0, 0);
+    const spire = new THREE.Mesh(new THREE.ConeGeometry(0.0078, 0.03, 4), material(COLORS.spire));
+    spire.rotation.y = Math.PI / 4;
+    spire.position.set(0.019, 0.036 + 0.015, 0);
+    const cross = box(0.0008, 0.005, 0.0008, COLORS.yellow, 0.019, 0.066, 0);
+    const g = group(nave, tower, spire, cross);
+    g.rotation.y = ((landmark.turn ?? 0) * Math.PI) / 180;
+    return { group: g, top: 0.075, rise: true };
+  },
+
+  mountains({ group, THREE, material }, landmark, { ground }) {
+    // The snowy range behind the valley, as on the ticket: low-poly peaks with snow caps along
+    // the island's back edge, with a gap for the hydropower plant at their foot.
+    const g = group();
+    for (const [x, z, height, width, turn] of landmark.peaks) {
+      const peak = group();
+      const rock = new THREE.Mesh(new THREE.ConeGeometry(width, height, 6), material(x < 0 ? COLORS.mountain : COLORS.mountainDark));
+      rock.position.y = height / 2;
+      const capHeight = height * 0.38;
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(width * 0.4, capHeight, 6), material(COLORS.snow));
+      cap.position.y = height - capHeight / 2 + 0.0005;
+      peak.add(rock, cap);
+      peak.scale.set(1.25, 1, 0.62); // wide along the edge, shallow towards the valley
+      peak.rotation.y = turn;
+      peak.position.set(x, ground(x, z) - 0.004, z);
+      g.add(peak);
+    }
+    return { group: g, top: 0.1, absolute: true, rise: true };
+  },
+
   'station-old'({ box, roof, group }) {
     // Wooden station building behind a low platform along the track.
     const building = group(
@@ -307,20 +374,21 @@ const BUILDERS = {
     );
     // A tunnel portal at each end, set into a rocky knoll in the corner hills.
     for (const end of [0, path.length]) {
-      const p = path.at(end === 0 ? 0.004 : end - 0.004);
+      const p = path.at(end === 0 ? TUNNEL : end - TUNNEL);
       const facing = end === 0 ? 1 : -1; // portal faces along the road, towards the island
       const portal = group(
         box(0.036, 0.024, 0.006, COLORS.stone, 0, -0.002, 0),
         box(0.022, 0.016, 0.0065, COLORS.tunnel, 0, -0.002, 0.0004), // the dark opening
         box(0.04, 0.003, 0.008, COLORS.rock, 0, 0.021, 0), // coping
       );
-      const knoll = new THREE.Mesh(new THREE.DodecahedronGeometry(0.03, 0), material(COLORS.rock));
-      knoll.scale.set(1.1, 0.75, 1);
-      knoll.position.set(0, 0.004, -0.031);
-      const cap = new THREE.Mesh(new THREE.DodecahedronGeometry(0.022, 0), material(COLORS.grass));
-      cap.scale.set(1.15, 0.5, 1);
-      cap.position.set(0, 0.024, -0.026);
-      const mouth = group(portal, knoll, cap);
+      // One rock outcrop the portal is built into: no grass cap (it hung over the rock like a
+      // blob, phone test 13.12.2026). Its top meets the coping and it reaches past the portal's
+      // sides, so the portal reads as cut into the hill.
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.028, 0), material(COLORS.rock));
+      rock.scale.set(1.35, 0.85, 0.85);
+      rock.rotation.y = 0.3;
+      rock.position.set(0, 0.001, -0.023);
+      const mouth = group(portal, rock);
       // The portal's front (local +z) looks along the road onto the island; the knoll is behind it.
       mouth.rotation.y = Math.atan2(p.dx * facing, p.dz * facing);
       mouth.position.set(p.x, ground(p.x, p.z), p.z);
@@ -470,7 +538,8 @@ const BUILDERS = {
     return { group: group(bus), top: 0.03, rise: true, animate, absolute: true };
   },
 
-  meadow({ box, cylinder, roof, group, THREE }, landmark, { ground }) {
+  meadow(kit, landmark, { ground }) {
+    const { box, cylinder, roof, group, THREE } = kit;
     // A fenced hay meadow with haystacks and a small barn: farmland the valley later builds on.
     const [ax, az] = landmark.at;
     const base = ground(ax, az);
@@ -478,29 +547,7 @@ const BUILDERS = {
     const hx = 0.028;
     const hz = 0.045;
     const g = group();
-    // Split-rail fence round the meadow: posts on the ground, two rails between each pair.
-    const corners = [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]];
-    corners.forEach(([x0, z0], i) => {
-      const [x1, z1] = corners[(i + 1) % 4];
-      const length = Math.hypot(x1 - x0, z1 - z0);
-      const n = Math.max(2, Math.round(length / 0.012));
-      for (let k = 0; k < n; k++) {
-        const t0 = k / n;
-        const t1 = (k + 1) / n;
-        const px = x0 + (x1 - x0) * t0;
-        const pz = z0 + (z1 - z0) * t0;
-        const qx = x0 + (x1 - x0) * t1;
-        const qz = z0 + (z1 - z0) * t1;
-        if (i === 3 && k === Math.floor(n / 2)) continue; // a gate gap on the side facing the track
-        g.add(box(0.0012, 0.0055, 0.0012, COLORS.woodDark, px, h(px, pz), pz));
-        for (const y of [0.0022, 0.0042]) {
-          const rail = box(length / n, 0.0007, 0.0007, COLORS.wood, 0, 0, 0);
-          rail.position.set((px + qx) / 2, (h(px, pz) + h(qx, qz)) / 2 + y, (pz + qz) / 2);
-          rail.rotation.y = -Math.atan2(qz - pz, qx - px);
-          g.add(rail);
-        }
-      }
-    });
+    g.add(fence(kit, hx, hz, h));
     // Haystacks: a round stack with a pointed top, in loose rows.
     for (const [x, z, s] of [[-0.012, -0.026, 1], [0.008, -0.03, 0.85], [-0.006, -0.004, 1.1], [0.014, 0.002, 0.9], [-0.01, 0.022, 0.95], [0.01, 0.026, 1]]) {
       const stack = group(
@@ -636,6 +683,72 @@ const BUILDERS = {
  * The roadside station facing the road (+z): a petrol station from 1964, a charging station with
  * solar panels on the canopy in 2019. Same place and shape, so the change is easy to see.
  */
+/**
+ * Split-rail fence round a rectangle (half sizes hx, hz) following the ground h(x, z): posts on
+ * the ground, two rails between each pair, a gate gap in the middle of side `gate` (0 back,
+ * 1 right, 2 front, 3 left).
+ */
+function fence({ box, group }, hx, hz, h, gate = 3) {
+  const g = group();
+  const corners = [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]];
+  corners.forEach(([x0, z0], i) => {
+    const [x1, z1] = corners[(i + 1) % 4];
+    const length = Math.hypot(x1 - x0, z1 - z0);
+    const n = Math.max(2, Math.round(length / 0.012));
+    for (let k = 0; k < n; k++) {
+      const t0 = k / n;
+      const t1 = (k + 1) / n;
+      const px = x0 + (x1 - x0) * t0;
+      const pz = z0 + (z1 - z0) * t0;
+      const qx = x0 + (x1 - x0) * t1;
+      const qz = z0 + (z1 - z0) * t1;
+      if (i === gate && k === Math.floor(n / 2)) continue; // the gate
+      g.add(box(0.0012, 0.0055, 0.0012, COLORS.woodDark, px, h(px, pz), pz));
+      for (const y of [0.0022, 0.0042]) {
+        const rail = box(length / n, 0.0007, 0.0007, COLORS.wood, 0, 0, 0);
+        rail.position.set((px + qx) / 2, (h(px, pz) + h(qx, qz)) / 2 + y, (pz + qz) / 2);
+        rail.rotation.y = -Math.atan2(qz - pz, qx - px);
+        g.add(rail);
+      }
+    }
+  });
+  return g;
+}
+
+/**
+ * A Swiss brown-and-white cow (Simmental, as on the ticket), facing +x, standing at y = 0.
+ * Larger than life on purpose: at true size it would be two millimetres on the ticket.
+ */
+function makeCow({ box, group }, { grazing = false, bell = false } = {}) {
+  const L = 0.018; // body length
+  const legs = [];
+  for (const [x, z] of [[0.36, 0.3], [0.36, -0.3], [-0.36, 0.3], [-0.36, -0.3]]) {
+    legs.push(box(L * 0.1, L * 0.3, L * 0.1, COLORS.cowWhite, x * L, 0, z * L));
+    legs.push(box(L * 0.11, L * 0.06, L * 0.11, COLORS.cowHoof, x * L, 0, z * L)); // hooves
+  }
+  const body = box(L, L * 0.38, L * 0.5, COLORS.cowWhite, 0, L * 0.28, 0);
+  // Brown patches over the back and the front half: slightly larger boxes, so they wrap the body.
+  const patches = [
+    box(L * 0.46, L * 0.4, L * 0.52, COLORS.cowBrown, L * 0.24, L * 0.29, 0),
+    box(L * 0.3, L * 0.3, L * 0.52, COLORS.cowBrown, -L * 0.26, L * 0.37, -L * 0.004),
+  ];
+  const udder = box(L * 0.16, L * 0.08, L * 0.18, COLORS.cowPink, -L * 0.22, L * 0.21, 0);
+  const tail = box(L * 0.04, L * 0.34, L * 0.04, COLORS.cowWhite, -L * 0.52, L * 0.3, 0);
+  // Head: brown with a white face, and short horns; lowered to the grass when grazing.
+  const head = group(
+    box(L * 0.3, L * 0.26, L * 0.26, COLORS.cowBrown, L * 0.12, -L * 0.13, 0),
+    box(L * 0.12, L * 0.2, L * 0.2, COLORS.cowWhite, L * 0.29, -L * 0.12, 0), // face and muzzle
+    box(L * 0.05, L * 0.05, L * 0.4, COLORS.cowHorn, L * 0.06, L * 0.12, 0), // horns
+    box(L * 0.06, L * 0.1, L * 0.14, COLORS.cowBrown, L * 0.03, L * 0.04, L * 0.17), // ears
+    box(L * 0.06, L * 0.1, L * 0.14, COLORS.cowBrown, L * 0.03, L * 0.04, -L * 0.17),
+  );
+  head.position.set(L * 0.5, L * 0.6, 0);
+  head.rotation.z = grazing ? -0.95 : -0.1;
+  const cow = group(...legs, body, ...patches, udder, tail, head);
+  if (bell) cow.add(box(L * 0.1, L * 0.12, L * 0.1, COLORS.yellow, L * 0.53, L * 0.36, 0)); // the bell
+  return cow;
+}
+
 function forecourt({ box, group }, charging) {
   const g = group(box(0.052, 0.0012, 0.032, COLORS.concrete, 0, 0, 0));
   // Little shop at the back left.

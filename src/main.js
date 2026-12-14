@@ -23,6 +23,9 @@ import { readTrainScale } from './train-scale.js';
 import { TARGET } from './target-choice.js';
 import { createCameraZoom, focusPoint } from './ar/camera-zoom.js';
 import { watchCameraShape } from './ar/camera-shape.js';
+import { createSound } from './audio/sound.js';
+import { createSceneAudio } from './audio/scene-audio.js';
+import { wantsBuildUp } from './build-up.js';
 import {
   MESSAGES,
   setProgress,
@@ -45,6 +48,14 @@ let scene = null;
 let cameraShape = null; // AR only: restarts MindAR when the phone is turned
 
 const state = createEraState(eras.length);
+// F5 sound: one manager; what plays is driven by the train and the cars (src/audio/).
+const sound = createSound();
+const sceneAudio = createSceneAudio({
+  sound,
+  getScene: () => scene,
+  era: () => state.index,
+  isQuiet: () => inspect.isOpen || card.isOpen,
+});
 const timeline = createTimeline({ eras, state });
 // AR onboarding: while the target isn't found, the scan guide shows what to point at.
 const scanGuide = createScanGuide({
@@ -56,6 +67,7 @@ const scanGuide = createScanGuide({
 // ticket has been lost for over 1 s. The timeline only shows while there is a train to control.
 const trackingHint = createTrackingHint({
   show: (text) => {
+    sound.setPresent(!text); // quiet while the ticket is lost
     if (text) {
       showHint(null);
       scanGuide.show(text === HINTS.lost ? 'lost' : 'searching');
@@ -72,11 +84,13 @@ const card = createInfoCard({
   eras,
   state,
   sourceUrl,
-  onLookCloser: () => inspect.open(),
+  // Inspect opens once the card's history entry is gone, so it can push its own.
+  onLookCloser: () => afterCardBack(() => inspect.open()),
   // The train waits while its card is read; Play stops too, so the era stays put.
   onToggle: (open) => {
     trainOf(scene)?.setPaused(open);
     if (open) timeline.stop();
+    cardHistory(open);
     // 3D view: the island moves up into the space above the card, so the train stays in sight.
     // (Not in AR, where the picture has to stay on the camera image.)
     const sheet = document.getElementById('info-card');
@@ -99,6 +113,53 @@ const inspect = createInspectView({
 });
 const hud = document.getElementById('hud');
 
+// Mute: remembered on this device. aria-pressed = sound on.
+const soundButton = document.getElementById('sound-toggle');
+const showMute = (muted) => {
+  soundButton.setAttribute('aria-pressed', String(!muted));
+  soundButton.classList.toggle('is-muted', muted);
+};
+showMute(sound.muted);
+sound.onMuteChange(showMute);
+soundButton.addEventListener('click', () => {
+  sound.unlock();
+  sound.setMuted(!sound.muted);
+});
+
+// Back gesture (Android) while the card is open closes the card. Before, it left the app,
+// leaving the camera and the island behind (phone test 13.12.2026). Inside inspect mode the card
+// pushes nothing: inspect's own entry closes the card first (beforeBack above).
+let cardEntry = false;
+let ignoreCardPop = false;
+let pendingAfterBack = null;
+function cardHistory(open) {
+  if (open && !inspect.isOpen && !cardEntry) {
+    history.pushState({ card: true }, '');
+    cardEntry = true;
+  } else if (!open && cardEntry) {
+    cardEntry = false;
+    ignoreCardPop = true;
+    history.back();
+  }
+}
+function afterCardBack(next) {
+  if (ignoreCardPop) pendingAfterBack = next;
+  else next();
+}
+window.addEventListener('popstate', () => {
+  if (ignoreCardPop) {
+    ignoreCardPop = false;
+    const next = pendingAfterBack;
+    pendingAfterBack = null;
+    next?.();
+    return;
+  }
+  if (cardEntry && card.isOpen) {
+    cardEntry = false; // the entry is already gone
+    card.close();
+  }
+});
+
 // The current era's landmark pin: tap for a fact. Not while something else is in front.
 createLandmarkPin({
   getScene: () => scene,
@@ -107,6 +168,7 @@ createLandmarkPin({
 }).start();
 
 inspect.onOpen(() => {
+  sound.stopEffects();
   timeline.stop();
   timeline.hide();
   hud.classList.add('is-inspecting'); // the hint steps aside
@@ -204,6 +266,16 @@ function watchTrain(s) {
   train.addEventListener('era-error', () => timeline.setStatus("Couldn't load this train"));
 }
 
+/** First reveal of a scene: the island builds itself up (src/components/track-scenery.js). */
+let builtUp = null; // the scene that already had it
+function buildUp() {
+  if (!scene || builtUp === scene) return;
+  builtUp = scene;
+  const env = { webdriver: navigator.webdriver, reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches };
+  if (!wantsBuildUp(location.search, env)) return;
+  scene.querySelector('#scenery')?.components['track-scenery']?.buildUp();
+}
+
 /** Option 2: once the first train is on screen, fetch the other eras quietly in the background. */
 function preloadOtherTrains() {
   trainOf(scene)?.preloadAll();
@@ -218,6 +290,8 @@ function showLoadFailed() {
 /** Builds a scene for `mode` and drives the loading bar while the first train downloads. */
 async function prepare(mode) {
   timeline.stop(); // the new scene is built for the current era; Play must not move on meanwhile
+  sound.setPresent(false); // leaving AR or the 3D view: everything fades out
+  sound.stopEffects(0.3);
   card.close();
   inspect.close();
   destroyScene(scene);
@@ -253,11 +327,14 @@ function setUpZoom() {
 
 
 function startAr() {
+  sound.unlock(); // in the tap itself: browsers only allow audio after a user gesture
+  sceneAudio.start();
   showXr();
   showHint('Starting camera…');
   // Don't compete with the camera start-up: preload once the ticket has been found.
   const target = scene.querySelector('[mindar-image-target]');
   target?.addEventListener('targetFound', preloadOtherTrains, { once: true });
+  target?.addEventListener('targetFound', buildUp, { once: true });
   target?.addEventListener('targetFound', () => trackingHint.found());
   target?.addEventListener('targetLost', () => trackingHint.lost());
   setUpZoom();
@@ -301,6 +378,7 @@ function startAr() {
 }
 
 async function openFallback() {
+  sound.unlock(); // in the tap itself (before any await)
   trackingHint.stop();
   scanGuide.hide();
   if (scene?.dataset.mode !== 'fallback') {
@@ -315,6 +393,9 @@ async function openFallback() {
   showXr();
   timeline.show();
   showHint('Drag to look around');
+  buildUp();
+  sound.setPresent(true);
+  sceneAudio.start();
   preloadOtherTrains();
 }
 
@@ -338,6 +419,7 @@ async function boot() {
     registerEraTrain(window.AFRAME);
     registerEraMood(window.AFRAME);
     await prepare(support.mode === 'ar' ? 'ar' : 'fallback');
+    sound.preload(); // fetched now, played once the user has tapped
   } catch (error) {
     console.error(error);
     showLoadFailed();
@@ -356,7 +438,7 @@ function showPoints(matched, needed) {
 }
 
 if (DEBUG) {
-  window.__endless = { loadLibraries, state, card, inspect, scanGuide, get zoom() { return zoom; }, get scene() { return scene; } };
+  window.__endless = { loadLibraries, state, card, inspect, scanGuide, sound, get zoom() { return zoom; }, get scene() { return scene; } };
 }
 
 boot();

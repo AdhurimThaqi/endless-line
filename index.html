@@ -199,10 +199,19 @@
           <p id="era-name" class="era-name"></p>
           <p id="era-status" class="era-status" aria-live="polite" hidden></p>
         </div>
-        <button id="info-open" class="info-btn" type="button" aria-haspopup="dialog" aria-controls="info-card">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2" /><path d="M11 10.5h2V17h-2zM11 7h2v2h-2z" fill="currentColor" /></svg>
-          <span>Info</span>
-        </button>
+        <div class="timeline-actions">
+          <button id="sound-toggle" class="sound-btn" type="button" aria-label="Sound" aria-pressed="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" />
+              <path class="sound-waves" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.6 7.6 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+              <path class="sound-off" d="M15.5 9.5l5 5M20.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            </svg>
+          </button>
+          <button id="info-open" class="info-btn" type="button" aria-haspopup="dialog" aria-controls="info-card">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2" /><path d="M11 10.5h2V17h-2zM11 7h2v2h-2z" fill="currentColor" /></svg>
+            <span>Info</span>
+          </button>
+        </div>
         <div class="timeline-row">
           <button id="timeline-play" class="play-btn" type="button" aria-pressed="false" aria-label="Play through the eras">
             <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>

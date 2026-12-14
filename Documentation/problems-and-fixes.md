@@ -4,6 +4,22 @@ What went wrong while testing with the printed ticket, why, and how it was fixed
 
 ---
 
+## 14.12.2026 · Cars popping up in front of the tunnels; grass over the road ends
+
+**Seen (phone test, Android and iPhone):** at both ends of the village road the grass covered the asphalt, and cars and the bus appeared and vanished in the open just before the tunnels.
+
+**Why:** the portals stood 4 mm from the road's end, but vehicles were only hidden in the last 16.5 mm, so they switched on and off 12 mm in front of the portal. The last stretch also climbed the corner hills steeply, where the hill's grass showed through the road on phones.
+
+**Fix:** the road ends at the foot of the hills, and each portal stands 3 cm from the road's end. Those 3 cm run inside the rock. Vehicles drive into the dark opening and are switched off only 1.4 cm deep, behind the portal and rock, so they disappear smoothly. Checked over 60 s of driving: vehicles stay on the asphalt, and their tilt changes by at most 0.026 rad a step.
+
+## 13.12.2026 · Island stuck after closing the info card; green blobs at the tunnels
+
+**Seen (phone test):** after opening and closing Info, the island sat in an odd place and no longer followed the ticket. At both road ends a green cap hung over the rock beside the tunnel.
+
+**Why:** not reproduced in the simulated camera; there taps on ✕ and on the backdrop work. One cause found: the card had no history entry, so Android's back gesture (a natural way to close a sheet) left the app and left the camera and island behind. The tunnel cap was a separate, wider grass shape sitting on the rock.
+
+**Fix:** the card pushes a history entry; back closes the card and the app stays. "Look closer" waits for that entry to go before inspect pushes its own. The cap is gone; each portal is built into one rock outcrop. Browser tests for back and for Look closer.
+
 ## 13.12.2026 · Road and cars broken on the phone; trees in the wrong places
 
 **Seen (phone test):** the village road had jagged edges and vanished into the grass before the tunnels; cars sank into it and nodded; trees stood on the road.

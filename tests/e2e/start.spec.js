@@ -440,7 +440,7 @@ test.describe('Scenery around the track', () => {
     expect(s.trees).toBeGreaterThanOrEqual(40);
     expect(s.triangles).toBeLessThanOrEqual(15_000);
     expect(s.landmarks).toBeGreaterThanOrEqual(20);
-    expect(s.landmarkTriangles).toBeLessThanOrEqual(8_000); // the road with its verges is most of it
+    expect(s.landmarkTriangles).toBeLessThanOrEqual(10_000); // road and verges, fences and cows (14.12.2026)
     expect(s.hasTrack).toBe(false); // the track is built in code
     // Centred on the ticket.
     expect(Math.abs(s.centre[0])).toBeLessThan(0.05);
@@ -527,6 +527,36 @@ test.describe('F6 · info card', () => {
     await expect.poll(u).not.toBeCloseTo(stopped, 4);
   });
 
+  test('back closes the card and stays in the app; ✕ leaves no extra history entry', async ({ page }) => {
+    await page.goto('/?debug');
+    await open3d(page);
+    await infoButton(page).click();
+    await expect(card(page)).toBeVisible();
+    await page.goBack();
+    await expect(card(page)).toBeHidden();
+    expect(page.url()).toContain('/?debug');
+    await expect(page.locator('a-scene')).toBeAttached();
+    await expect.poll(() => page.evaluate(() => document.querySelector('#train').components['era-train'].pace)).toBe(1);
+    // Closed with ✕: its entry goes too, so the next back is a real back.
+    await infoButton(page).click();
+    await page.locator('#info-close').click();
+    await expect(card(page)).toBeHidden();
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => history.state)).toBeNull();
+  });
+
+  test('Look closer from the card opens inspect; back then closes inspect', async ({ page }) => {
+    await page.goto('/?debug');
+    await open3d(page);
+    await infoButton(page).click();
+    await page.locator('#info-look').click();
+    await expect(page.locator('#inspect')).toBeVisible();
+    await expect(card(page)).toBeHidden();
+    await page.goBack();
+    await expect(page.locator('#inspect')).toBeHidden();
+    expect(page.url()).toContain('/?debug');
+  });
+
   test('✕, the backdrop and Escape close it', async ({ page }) => {
     await page.goto('/');
     await open3d(page);
@@ -563,6 +593,40 @@ test.describe('F6 · info card', () => {
     await infoButton(page).click();
     await page.getByRole('button', { name: 'Look closer' }).click();
     await expect(card(page)).toBeHidden();
+  });
+});
+
+test.describe('F5 · sound', () => {
+  test('loads after the first tap, plays the station arrival, and the mute button is remembered', async ({ page, browserName }) => {
+    // Playwright's WebKit on Windows has no Web Audio (real Safari does): there only the button is checked.
+    const audio = browserName !== 'webkit';
+    await page.goto('/?debug');
+    await expect.poll(() => page.evaluate(() => window.__endless?.sound.ready), LOAD_TIMEOUT).toBe(false); // no audio before a tap
+    await open3d(page);
+    if (audio) {
+      await expect.poll(() => page.evaluate(() => window.__endless.sound.ready), LOAD_TIMEOUT).toBe(true);
+      await expect.poll(() => page.evaluate(() => window.__endless.sound.playing)).toContain('station');
+    }
+    const toggle = page.locator('#sound-toggle');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await page.reload();
+    await expect(page.locator('#sound-toggle')).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('the sound button sits beside Info and is easy to tap', async ({ page }) => {
+    await page.goto('/');
+    await open3d(page);
+    // The Info button has an entrance animation: measure once it has settled.
+    const offset = async () => {
+      const sound = await page.locator('#sound-toggle').boundingBox();
+      const info = await page.locator('#info-open').boundingBox();
+      expect(sound.width).toBeGreaterThanOrEqual(44);
+      expect(sound.x + sound.width).toBeLessThanOrEqual(info.x);
+      return Math.abs(sound.y + sound.height / 2 - (info.y + info.height / 2));
+    };
+    await expect.poll(offset, { timeout: 8000 }).toBeLessThan(1.5); // one line
   });
 });
 
