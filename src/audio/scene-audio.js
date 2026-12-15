@@ -222,7 +222,8 @@ export function createSceneAudio({ sound, getScene, era, isQuiet, onVoice = () =
       // Phone test 15.12.2026: the voices were missed. Each stop now has one as the train stands:
       // the conductor's "Einsteigen!" up to 1964, "please board" from 1992.
       const voice = index >= 3 ? 'announceDepart' : 'conductor';
-      later(() => active() && era() === index && say(voice), index >= 3 ? 1400 : 1600);
+      // (1902: after the hiss and the bell have died down.)
+      later(() => active() && era() === index && say(voice), index >= 3 ? 1400 : 2400);
     });
     trainEl.addEventListener('train-closing', () => {
       if (!active()) return;
@@ -230,8 +231,10 @@ export function createSceneAudio({ sound, getScene, era, isQuiet, onVoice = () =
         sound.signal('doors', station());
         return;
       }
-      // Earlier: the conductor blows his whistle (he called "Einsteigen!" as the train stopped).
-      sound.signal('whistle', station());
+      // Earlier: the conductor calls "Einsteigen!" once more, then blows his whistle.
+      const index = era();
+      say('conductor');
+      later(() => active() && era() === index && sound.signal('whistle', station()), 1500);
     });
     trainEl.addEventListener('train-departing', () => {
       sound.stopSound('arrive', 1.2); // its tail gives way to the departure

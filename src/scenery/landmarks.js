@@ -28,7 +28,7 @@
 /** Where the station stands; the train stops beside it (src/components/era-train.js setStop). */
 export const STATION_AT = [0.25, 0.222];
 
-/** Two villagers along the lake: in front of it and by the church. */
+/** Villagers along the lake: in front of it and behind it, past the house. */
 function villagers(name, from, until, clothes) {
   return [
     {
@@ -55,18 +55,21 @@ export const LANDMARKS = [
   { id: 'turbine-3', kind: 'turbine', from: 4, at: [0.475, -0.25], clear: 0.03 },
   { id: 'solar', kind: 'solar', from: 4, at: [0, 0], clear: 0 }, // panels on the blocks' roofs
   { id: 'playground', kind: 'playground', from: 4, at: [-0.255, 0.014], turn: -4, clear: 0.035 },
-  // As on the ticket's picture, in every era: cows behind a fence in front, the church by the
-  // lake, snowy peaks behind (added 14.12.2026).
+  // As on the ticket's picture, in every era: cows behind a fence in front, a house by the
+  // lake, snowy mountains behind (added 14.12.2026).
   {
     id: 'pasture', kind: 'pasture', from: 0, at: [0, 0.15], clear: 0, box: [0.075, 0.035],
     size: [0.062, 0.026],
     // x, z, heading, grazing, bell
     cows: [[-0.036, -0.006, 0.3, true, false], [-0.008, 0.011, 2.9, false, true], [0.022, -0.01, -0.5, true, false], [0.042, 0.012, 3.6, true, false]],
   },
-  { id: 'church', kind: 'church', from: 0, at: [0.165, -0.095], turn: 10, clear: 0.042 },
+  { id: 'lake-house', kind: 'house', from: 0, at: [0.165, -0.095], turn: 10, clear: 0.038 },
   {
     id: 'mountains', kind: 'mountains', from: 0, at: [-0.3, -0.27], clear: 0, box: [0.5, 0.05], boxAt: [0, -0.275],
-    // x, z, height, base radius, turn: two groups either side of the power plant (x -0.1 … 0.06)
+    // Two massifs either side of the power plant (x -0.1 … 0.06), their ridge along z -0.272.
+    ranges: [[-0.5, -0.1], [0.07, 0.47]],
+    ridge: -0.272,
+    // x, z, height, width (turn: unused since the massifs)
     peaks: [
       [-0.43, -0.262, 0.088, 0.05, 0.3], [-0.35, -0.272, 0.131, 0.06, 0.9], [-0.255, -0.266, 0.106, 0.055, 0.1],
       [-0.165, -0.275, 0.081, 0.045, 0.6], [0.125, -0.272, 0.094, 0.05, 0.4], [0.215, -0.268, 0.138, 0.06, 0.2],
@@ -83,7 +86,7 @@ export const LANDMARKS = [
   { id: 'kids', kind: 'walkers', footpath: false, from: 4, clothes: 4, at: [-0.255, 0.014], clear: 0, paths: [[[-0.272, 0.006], [-0.24, 0.024]]], people: [[0, 0, true], [0, 0.5, true]], speed: 0.016, pause: 0.6 },
   // More everyday life in the newer valley (user feedback 15.12.2026).
   { id: 'market', kind: 'market', from: 3, at: [0.45, 0.092], clear: 0, box: [0.058, 0.064], boxAt: [0.45, 0.122] },
-  { id: 'shoppers', kind: 'walkers', footpath: false, floor: 'market', from: 3, clothes: 4, seed: 11, at: [0.45, 0.14], clear: 0, paths: [[[0.432, 0.152], [0.446, 0.118]], [[0.476, 0.15], [0.456, 0.118]]], people: [[0, 0.1, false, true], [1, 0.55, false, false]], pause: 3 },
+  { id: 'shoppers', kind: 'walkers', footpath: false, floor: 'market', from: 3, clothes: 4, seed: 11, at: [0.45, 0.14], clear: 0, paths: [[[0.419, 0.156], [0.419, 0.131], [0.443, 0.128]], [[0.469, 0.156], [0.469, 0.131], [0.457, 0.128]]], people: [[0, 0.1, false, true], [1, 0.55, false, false]], pause: 3 },
   { id: 'busstop', kind: 'busstop', from: 3, at: [-0.12, 0.215], clear: 0.022 },
   { id: 'cyclists', kind: 'cyclists', from: 4, at: [0, 0], clear: 0 },
   { id: 'passengers-old', kind: 'passengers', from: 0, until: 1, clothes: 0, at: STATION_AT, clear: 0 },

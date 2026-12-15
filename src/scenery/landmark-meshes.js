@@ -40,7 +40,6 @@ export const COLORS = {
   cowPink: '#e2a3a0',
   cowHoof: '#3a2e28',
   cowHorn: '#e9dcc0',
-  spire: '#4f8d78', // the church's copper-green spire, as on the ticket
   snow: '#f7f8fb',
   mountain: '#8e949c',
   mountainDark: '#6f757e',
@@ -227,43 +226,40 @@ const BUILDERS = {
     return { group: g, top: 0.03, rise: true };
   },
 
-  church({ box, roof, group, THREE, material }, landmark) {
-    // The white village church with its tall copper-green spire, as on the ticket.
-    const nave = group(
-      box(0.03, 0.019, 0.018, COLORS.white),
-      roof(0.032, 0.012, 0.022, COLORS.roof, 0, 0.019, 0),
-      box(0.004, 0.009, 0.001, COLORS.window, -0.006, 0.006, 0.009),
-      box(0.004, 0.009, 0.001, COLORS.window, 0.004, 0.006, 0.009),
+  house({ box, roof, group }, landmark) {
+    // A village house by the lake: a plastered ground floor, a timber upper floor with a
+    // balcony, a deep red roof, and a small shed beside it.
+    const main = group(
+      box(0.03, 0.012, 0.02, COLORS.plaster),
+      box(0.03, 0.011, 0.02, COLORS.wood, 0, 0.012, 0),
+      roof(0.036, 0.011, 0.026, COLORS.roof, 0, 0.023, 0),
+      box(0.032, 0.0012, 0.004, COLORS.woodDark, 0, 0.012, 0.012), // balcony
+      box(0.032, 0.0035, 0.0008, COLORS.woodDark, 0, 0.0132, 0.0138), // its railing
+      box(0.005, 0.005, 0.001, COLORS.window, -0.008, 0.004, 0.0101),
+      box(0.005, 0.005, 0.001, COLORS.window, 0.008, 0.004, 0.0101),
+      box(0.005, 0.0045, 0.001, COLORS.window, -0.008, 0.016, 0.0101),
+      box(0.005, 0.0045, 0.001, COLORS.window, 0.008, 0.016, 0.0101),
+      box(0.004, 0.0075, 0.001, COLORS.woodDark, 0, 0, 0.0101), // door
     );
-    const tower = group(box(0.011, 0.036, 0.011, COLORS.white), box(0.0046, 0.0046, 0.001, COLORS.window, 0, 0.027, 0.0056)); // clock
-    tower.position.set(0.019, 0, 0);
-    const spire = new THREE.Mesh(new THREE.ConeGeometry(0.0078, 0.03, 4), material(COLORS.spire));
-    spire.rotation.y = Math.PI / 4;
-    spire.position.set(0.019, 0.036 + 0.015, 0);
-    const cross = box(0.0008, 0.005, 0.0008, COLORS.yellow, 0.019, 0.066, 0);
-    const g = group(nave, tower, spire, cross);
+    const shed = group(box(0.012, 0.009, 0.01, COLORS.wood), roof(0.015, 0.006, 0.013, COLORS.roof, 0, 0.009, 0));
+    shed.position.set(0.026, 0, -0.004);
+    const g = group(main, shed);
     g.rotation.y = ((landmark.turn ?? 0) * Math.PI) / 180;
-    return { group: g, top: 0.075, rise: true };
+    return { group: g, top: 0.035, rise: true };
   },
 
   mountains({ group, THREE, material }, landmark, { ground }) {
-    // The snowy range behind the valley, as on the ticket: low-poly peaks with snow caps along
-    // the island's back edge, with a gap for the hydropower plant at their foot.
-    const g = group();
-    for (const [x, z, height, width, turn] of landmark.peaks) {
-      const peak = group();
-      const rock = new THREE.Mesh(new THREE.ConeGeometry(width, height, 6), material(x < 0 ? COLORS.mountain : COLORS.mountainDark));
-      rock.position.y = height / 2;
-      const capHeight = height * 0.38;
-      const cap = new THREE.Mesh(new THREE.ConeGeometry(width * 0.4, capHeight, 6), material(COLORS.snow));
-      cap.position.y = height - capHeight / 2 + 0.0005;
-      peak.add(rock, cap);
-      peak.scale.set(1.25, 1, 0.62); // wide along the edge, shallow towards the valley
-      peak.rotation.y = turn;
-      peak.position.set(x, ground(x, z) - 0.004, z);
-      g.add(peak);
-    }
-    return { group: g, top: 0.1, absolute: true, rise: true };
+    // The snowy range behind the valley, as on the ticket, either side of the hydropower plant:
+    // each side one low-poly massif (a height field with its peaks), grey rock with jagged snow
+    // fields on top and grassy slopes at the foot, flat-shaded like the rest of the island.
+    const look = material('#ffffff', { vertexColors: true });
+    const ranges = landmark.ranges.map(([x0, x1]) => {
+      const peaks = landmark.peaks.filter(([x]) => x > x0 && x < x1);
+      const mesh = new THREE.Mesh(massif(THREE, peaks, x0, x1, landmark.ridge, ground), look);
+      mesh.userData.moving = true; // one mesh already; the merge would drop its vertex colours
+      return mesh;
+    });
+    return { group: group(...ranges), top: 0.15, absolute: true, rise: true };
   },
 
   'station-old'(kit, landmark, context) {
@@ -591,7 +587,7 @@ const BUILDERS = {
       box(0.052, 0.011, 0.001, COLORS.window, 0, 0.002, 0.0192), // shop window
       box(0.0012, 0.011, 0.0014, COLORS.white, -0.009, 0.002, 0.0195), // door frame
       box(0.0012, 0.011, 0.0014, COLORS.white, 0.009, 0.002, 0.0195),
-      box(0.022, 0.0015, 0.009, '#f08a24', 0, 0.0135, 0.0235), // canopy over the entrance
+      box(0.022, 0.0012, 0.009, '#f08a24', 0, 0.0145, 0.0235), // canopy over the entrance, above head height
       box(0.068, 0.0065, 0.0012, '#f08a24', 0, 0.0152, 0.0196), // sign band
       box(0.011, 0.0045, 0.008, COLORS.concrete, -0.02, 0.025, -0.008), // roof plant
       box(0.008, 0.0035, 0.006, COLORS.concrete, 0.022, 0.025, -0.01),
@@ -632,11 +628,11 @@ const BUILDERS = {
     const y = ground(x, z);
     const shelter = group(
       box(0.022, 0.0012, 0.009, '#d9dde2', 0, -0.0005, 0), // kerb
-      box(0.02, 0.012, 0.0008, '#bcd6e8', 0, 0, 0.0038, { transparent: true, opacity: 0.55 }), // glass back
-      box(0.023, 0.0012, 0.0095, COLORS.steel, 0, 0.012, 0.0005), // roof
+      box(0.02, 0.0165, 0.0008, '#bcd6e8', 0, 0, 0.0038, { transparent: true, opacity: 0.55 }), // glass back
+      box(0.023, 0.0012, 0.0095, COLORS.steel, 0, 0.0165, 0.0005), // roof, above the people
       box(0.012, 0.0006, 0.003, COLORS.wood, 0, 0.0032, 0.0022), // bench
-      box(0.0008, 0.016, 0.0008, COLORS.steel, -0.0125, 0, -0.003), // sign pole
-      box(0.004, 0.004, 0.0006, '#e0a93b', -0.0125, 0.0135, -0.003), // the stop sign
+      box(0.0008, 0.021, 0.0008, COLORS.steel, -0.0125, 0, -0.003), // sign pole
+      box(0.004, 0.004, 0.0006, '#e0a93b', -0.0125, 0.0175, -0.003), // the stop sign
     );
     const clothes = material('#ffffff', { vertexColors: true });
     const waiting = [-0.004, 0.0045].map((at, i) => {
@@ -648,7 +644,7 @@ const BUILDERS = {
     const stop = group(shelter, ...waiting);
     stop.position.set(x, y, z);
     stop.rotation.y = Math.atan2(nx, nz); // the glass back away from the road
-    const animate = (seconds) => waiting.forEach((w, i) => pose(w, seconds, false, live?.weather === 'rain'));
+    const animate = (seconds) => waiting.forEach((w) => pose(w, seconds, false, false)); // under the roof: no umbrella
     return { group: group(stop), top: 0.025, rise: true, animate, absolute: true };
   },
 
@@ -1306,4 +1302,96 @@ function carParkTop(ground, [ax, az]) {
   let top = -Infinity;
   for (let x = -0.036; x <= 0.036; x += 0.012) for (let z = 0.022; z <= 0.064; z += 0.007) top = Math.max(top, ground(ax + x, az + z));
   return top;
+}
+
+const ROCK = ['#848b95', '#737a85', '#8f969f'];
+const SNOW = '#f3f5f8';
+const FOOT = '#7f8e6c'; // grassy lower slopes, between the island's grass and the rock
+
+/** A small deterministic noise in [-1, 1] for a grid point. */
+function jitter(i, j, salt) {
+  const v = Math.sin(i * 12.9898 + j * 78.233 + salt * 37.719) * 43758.5453;
+  return (v - Math.floor(v)) * 2 - 1;
+}
+
+/**
+ * One mountain massif between x0 and x1, its ridge along z = ridge: a jittered height-field grid
+ * whose heights are the peaks' bell shapes, falling to the ground at every edge. Faces coloured by
+ * height and steepness (snow on top, rock, a grassy foot). Non-indexed, so each face is flat.
+ * peaks: [x, z, height, width]; ground(x, z): the island's surface height.
+ */
+export function massif(THREE, peaks, x0, x1, ridge, ground) {
+  const NX = 30;
+  const NZ = 11;
+  const DEPTH = 0.13; // front to back
+  const grid = [];
+  for (let i = 0; i < NX; i++) {
+    const row = [];
+    for (let j = 0; j < NZ; j++) {
+      const edge = i === 0 || j === 0 || i === NX - 1 || j === NZ - 1;
+      const u = (i + (edge ? 0 : jitter(i, j, 1) * 0.3)) / (NX - 1);
+      const v = (j + (edge ? 0 : jitter(i, j, 2) * 0.3)) / (NZ - 1);
+      const x = x0 + u * (x1 - x0);
+      const z = ridge - DEPTH / 2 + v * DEPTH;
+      // Across the range: highest on the ridge, down to nothing at the front and back.
+      const across = Math.max(0, 1 - Math.abs(z - ridge) / (DEPTH / 2));
+      const along = Math.min(1, u * 6, (1 - u) * 6); // and down at both ends
+      let h = 0;
+      let top = 0; // the height of the peak this point belongs to, for the snow line
+      for (const [px, , height, width] of peaks) {
+        const bell = height * Math.exp(-((x - px) ** 2) / (2 * (width * 0.85) ** 2));
+        if (bell > h) {
+          h = bell;
+          top = height;
+        }
+      }
+      h *= across ** 0.9 * along;
+      if (!edge) h *= 1 + jitter(i, j, 3) * 0.12; // rough, not smooth
+      const base = ground(x, z) - 0.004;
+      row.push({ p: [x, base + h, z], h, top: top || 1 });
+    }
+    grid.push(row);
+  }
+  const positions = [];
+  const colors = [];
+  const color = new THREE.Color();
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  const n = new THREE.Vector3();
+  const face = (p, q, r, salt) => {
+    if (p.h + q.h + r.h < 0.003) return; // flat ground: the island shows there anyway
+    a.set(...p.p);
+    b.set(...q.p);
+    c.set(...r.p);
+    n.subVectors(c, b).cross(a.clone().sub(b)).normalize();
+    const rel = (p.h + q.h + r.h) / 3 / Math.max(p.top, q.top, r.top);
+    const snowLine = 0.6 + jitter(salt, 7, 4) * 0.1;
+    if (rel > snowLine && n.y > 0.25) color.set(SNOW);
+    else if (rel < 0.16) color.set(FOOT);
+    else color.set(ROCK[Math.floor((jitter(salt, 3, 5) + 1) * 1.5) % ROCK.length]);
+    positions.push(...p.p, ...q.p, ...r.p);
+    for (let k = 0; k < 3; k++) colors.push(color.r, color.g, color.b);
+  };
+  for (let i = 0; i < NX - 1; i++) {
+    for (let j = 0; j < NZ - 1; j++) {
+      const p00 = grid[i][j];
+      const p10 = grid[i + 1][j];
+      const p01 = grid[i][j + 1];
+      const p11 = grid[i + 1][j + 1];
+      // Alternate the diagonal, so the facets do not all line up.
+      if ((i + j) % 2) {
+        face(p00, p01, p10, i * 31 + j);
+        face(p10, p01, p11, i * 31 + j + 500);
+      } else {
+        face(p00, p01, p11, i * 31 + j);
+        face(p00, p11, p10, i * 31 + j + 500);
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.computeVertexNormals();
+  return geometry;
 }

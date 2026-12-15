@@ -75,7 +75,7 @@ export const LEVEL = {
   thunder: 0.35,
   announceArrive: 0.75, // over loudspeakers: clearly above the trains
   announceDepart: 0.75,
-  conductor: 0.8, // a short shout: as loud as the announcements
+  conductor: 0.9, // a short shout: loud and clear over the platform
   gong: 0.3,
   doors: 0.25,
   steamPass: 0.5,
@@ -106,6 +106,7 @@ export function createSound({
 } = {}) {
   let ctx = null;
   let master = null;
+  let under = null; // everything but one-shots goes through here, so it can dip under a voice
   let muted = readMuted(storage);
   let present = false; // the scene is on screen (AR: the ticket is found) and the page visible
   let files = null; // name → Promise<ArrayBuffer>, fetched before the first tap
@@ -150,7 +151,7 @@ export function createSound({
     const gain = ctx.createGain();
     gain.gain.value = 0;
     const pan = ctx.createStereoPanner();
-    source.connect(gain).connect(pan).connect(master);
+    source.connect(gain).connect(pan).connect(under);
     source.start(0, Math.random() * 10);
     beds.crowd = { source, gain, pan };
   }
@@ -159,10 +160,10 @@ export function createSound({
     if (beds || !ctx) return;
     noise = synth.makeNoise(ctx);
     const rumblePan = ctx.createStereoPanner();
-    rumblePan.connect(master);
+    rumblePan.connect(under);
     beds = {
-      rain: synth.rainBed(ctx, master, noise),
-      wind: synth.windBed(ctx, master, noise),
+      rain: synth.rainBed(ctx, under, noise),
+      wind: synth.windBed(ctx, under, noise),
       rumble: { ...synth.rumbleBed(ctx, rumblePan, noise), pan: rumblePan },
     };
     applyWeather(0.1);
@@ -184,7 +185,7 @@ export function createSound({
     g.gain.value = level * (where?.gain ?? 1);
     const p = ctx.createStereoPanner();
     p.pan.value = where?.pan ?? 0;
-    g.connect(p).connect(master);
+    g.connect(p).connect(under); // hiss, bell, chuffs, thunder: they dip under a voice too
     make(ctx, g, noise, ...args);
     setTimeout(() => {
       g.disconnect();
@@ -202,7 +203,7 @@ export function createSound({
     source.loopEnd = buffers.ambience.duration - 0.05;
     const gain = ctx.createGain();
     gain.gain.value = 0;
-    source.connect(gain).connect(master);
+    source.connect(gain).connect(under);
     source.start(0, 0.05);
     ramp(gain.gain, LEVEL.ambience * (WEATHER_MIX[weather] ?? WEATHER_MIX.clear).birds, 2.5);
     ambience = { source, gain };
@@ -232,10 +233,21 @@ export function createSound({
     ramp(g.gain, voice.base * start.gain * duck(voice), 0.08); // short fade-in, no click
     source.onended = () => voices.delete(voice);
     voices.add(voice);
+    if (VOICES.has(name)) dipUnder(buffers[name].duration / rate);
     return true;
   }
 
   const voicePlaying = () => [...voices].some((v) => VOICES.has(v.name));
+
+  /** While a voice speaks, the ambience, crowd, weather and small effects dip, so it is heard. */
+  function dipUnder(seconds) {
+    const g = under.gain;
+    g.cancelScheduledValues(at());
+    g.setValueAtTime(g.value, at());
+    g.linearRampToValueAtTime(0.3, at() + 0.15);
+    g.setValueAtTime(0.3, at() + seconds);
+    g.linearRampToValueAtTime(1, at() + seconds + 0.6);
+  }
   // Cars give way to the trains; the trains' recordings give way to an announcement.
   const duck = (voice) => {
     if (voice.name === 'car' && loudPlaying()) return 0.5;
@@ -272,6 +284,8 @@ export function createSound({
         master = ctx.createGain();
         master.gain.value = 0;
         master.connect(ctx.destination);
+        under = ctx.createGain();
+        under.connect(master);
         decode().catch((error) => console.warn('Sound not loaded', error));
         // Nothing plays with the app in the background or the phone locked.
         document.addEventListener('visibilitychange', () => {
