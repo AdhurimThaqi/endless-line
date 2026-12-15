@@ -9,7 +9,7 @@
 //   animate (seconds) => void, for moving parts (cars, rotor blades)
 
 import { LAKE, ROAD, STATION_AT, carDistance, roadPath } from './landmarks.js';
-import { face, makePerson, pose, walkAt } from './people.js';
+import { face, makePerson, pathLength, pointAlong, pose, walkAt } from './people.js';
 import { RAIL_TOP } from '../track/track-geometry.js';
 
 export const COLORS = {
@@ -579,6 +579,120 @@ const BUILDERS = {
     return { group: group(bus), top: 0.03, rise: true, animate, absolute: true };
   },
 
+  /** A supermarket with its car park (1992 on): more everyday life in the valley. */
+  market(kit, landmark, { ground }) {
+    const { box, group, THREE } = kit;
+    const [ax, az] = landmark.at;
+    const base = ground(ax, az);
+    const parkTop = carParkTop(ground, landmark.at);
+    const building = group(
+      box(0.068, 0.022, 0.038, '#ece6da'),
+      box(0.072, 0.003, 0.042, '#8d939a', 0, 0.022, 0), // flat roof
+      box(0.052, 0.011, 0.001, COLORS.window, 0, 0.002, 0.0192), // shop window
+      box(0.0012, 0.011, 0.0014, COLORS.white, -0.009, 0.002, 0.0195), // door frame
+      box(0.0012, 0.011, 0.0014, COLORS.white, 0.009, 0.002, 0.0195),
+      box(0.022, 0.0015, 0.009, '#f08a24', 0, 0.0135, 0.0235), // canopy over the entrance
+      box(0.068, 0.0065, 0.0012, '#f08a24', 0, 0.0152, 0.0196), // sign band
+      box(0.011, 0.0045, 0.008, COLORS.concrete, -0.02, 0.025, -0.008), // roof plant
+      box(0.008, 0.0035, 0.006, COLORS.concrete, 0.022, 0.025, -0.01),
+    );
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.034, 0.0055), signMaterial(THREE, 'MARKT'));
+    sign.position.set(0, 0.0185, 0.0204);
+    sign.userData.moving = true; // kept out of the merge, which drops the texture coordinates
+    // The car park in front: asphalt, white bays, parked cars, a trolley shelter.
+    const park = group(box(0.074, 0.008, 0.042, COLORS.asphalt, 0, -0.0068, 0.043));
+    for (let i = 0; i < 6; i++) park.add(box(0.0008, 0.0003, 0.014, COLORS.white, -0.0315 + i * 0.0126, 0.0012, 0.054));
+    [[-0.0252, '#3a6ea5'], [0.0, '#e9e6df'], [0.0252, '#b83a2e'], [-0.0126, '#5d646b']].forEach(([x, color], i) => {
+      const car = makeCar(kit, color);
+      car.rotation.y = Math.PI / 2 + (i % 2 ? Math.PI : 0);
+      car.position.set(x + 0.0063, 0.0012, 0.054);
+      park.add(car);
+    });
+    park.add(box(0.014, 0.005, 0.005, '#9aa3ad', 0.03, 0.0012, 0.027)); // trolleys
+    park.add(box(0.016, 0.0008, 0.007, COLORS.steel, 0.03, 0.0065, 0.027)); // their shelter
+    park.position.y = parkTop - base;
+    return { group: group(building, sign, park), top: 0.04, rise: true };
+  },
+
+  /** A bus stop by the road (1992 on) with people waiting. */
+  busstop(kit, landmark, { ground, live }) {
+    const { box, group, THREE, material } = kit;
+    const path = roadPath();
+    let best = 0;
+    for (let d = 0, min = Infinity; d < path.length; d += 0.002) {
+      const p = path.at(d);
+      const m = Math.hypot(p.x - landmark.at[0], p.z - landmark.at[1]);
+      if (m < min) [min, best] = [m, d];
+    }
+    const p = path.at(best);
+    let [nx, nz] = [-p.dz, p.dx];
+    if (nz < 0) [nx, nz] = [-nx, -nz]; // the side away from the track
+    const x = p.x + nx * 0.0175;
+    const z = p.z + nz * 0.0175;
+    const y = ground(x, z);
+    const shelter = group(
+      box(0.022, 0.0012, 0.009, '#d9dde2', 0, -0.0005, 0), // kerb
+      box(0.02, 0.012, 0.0008, '#bcd6e8', 0, 0, 0.0038, { transparent: true, opacity: 0.55 }), // glass back
+      box(0.023, 0.0012, 0.0095, COLORS.steel, 0, 0.012, 0.0005), // roof
+      box(0.012, 0.0006, 0.003, COLORS.wood, 0, 0.0032, 0.0022), // bench
+      box(0.0008, 0.016, 0.0008, COLORS.steel, -0.0125, 0, -0.003), // sign pole
+      box(0.004, 0.004, 0.0006, '#e0a93b', -0.0125, 0.0135, -0.003), // the stop sign
+    );
+    const clothes = material('#ffffff', { vertexColors: true });
+    const waiting = [-0.004, 0.0045].map((at, i) => {
+      const person = makePerson(THREE, 4, 21 + i * 4, { material: clothes });
+      person.position.set(at, 0.0007, 0.0004 - i * 0.0012);
+      person.rotation.y = Math.PI; // facing the road
+      return person;
+    });
+    const stop = group(shelter, ...waiting);
+    stop.position.set(x, y, z);
+    stop.rotation.y = Math.atan2(nx, nz); // the glass back away from the road
+    const animate = (seconds) => waiting.forEach((w, i) => pose(w, seconds, false, live?.weather === 'rain'));
+    return { group: group(stop), top: 0.025, rise: true, animate, absolute: true };
+  },
+
+  /** Cyclists on the village road (2019), at its edge, slower than the cars. */
+  cyclists(kit, landmark, { ground, live }) {
+    const { box, group, THREE, material } = kit;
+    const path = roadPath();
+    const profile = roadProfile(path, ground);
+    const clothes = material('#ffffff', { vertexColors: true });
+    const riders = [0, 1].map((i) => {
+      const wheel = () => {
+        const w = new THREE.Mesh(new THREE.TorusGeometry(0.0017, 0.00032, 4, 10), material(COLORS.tunnel));
+        return w;
+      };
+      const front = wheel();
+      front.position.set(0.0032, 0.002, 0);
+      const back = wheel();
+      back.position.set(-0.0032, 0.002, 0);
+      const frame = box(0.0066, 0.0005, 0.0005, i ? COLORS.red : '#2f9e8f', 0, 0.0034, 0);
+      const bar = box(0.0005, 0.0026, 0.0024, COLORS.steel, 0.0031, 0.0028, 0);
+      const rider = makePerson(THREE, 4, 40 + i * 9, { material: clothes });
+      rider.scale.setScalar(0.85);
+      rider.rotation.y = Math.PI / 2;
+      rider.position.set(-0.0006, 0.0005, 0);
+      const bike = group(front, back, frame, bar, rider);
+      bike.userData.moving = true;
+      return { bike, rider, lane: i, offset: 0.2 + i * 0.47 };
+    });
+    const animate = (seconds) => {
+      for (const r of riders) {
+        const d = (((seconds * 0.016 + r.offset * path.length) % path.length) + path.length) % path.length;
+        const along = r.lane === 0 ? d : path.length - d;
+        driveOnRoad(r.bike, path, profile, along, r.lane);
+        const p = path.at(along);
+        const side = r.lane === 0 ? 1 : -1;
+        r.bike.position.x -= p.dz * 0.0033 * side; // at the road's edge, beside the cars
+        r.bike.position.z += p.dx * 0.0033 * side;
+        pose(r.rider, seconds * 1.4, true, live?.weather === 'rain');
+      }
+    };
+    animate(0);
+    return { group: group(...riders.map((r) => r.bike)), top: 0.02, rise: true, animate, absolute: true };
+  },
+
   meadow(kit, landmark, { ground }) {
     const { box, cylinder, roof, group, THREE } = kit;
     // A fenced hay meadow with haystacks and a small barn: farmland the valley later builds on.
@@ -682,23 +796,32 @@ const BUILDERS = {
     return { group: group(platform, ...posts, canopy, stripe, hall), top: 0.042, rise: true };
   },
 
-  walkers({ THREE, group, material }, landmark, { ground }) {
+  walkers({ THREE, group, material }, landmark, context) {
+    const { ground, live } = context;
     const clothes = material('#ffffff', { vertexColors: true });
-    const people = landmark.people.map(([path, offset, child], i) => {
-      const person = makePerson(THREE, landmark.clothes, i * 3 + path + Math.round(offset * 10), { child, material: clothes });
-      return { person, path: landmark.paths[path], offset };
+    // A gravel footpath under each route (left out where they walk on something else, e.g. the
+    // playground's sand), its height taken over its whole width so no grass shows through it.
+    const surfaces = landmark.paths.map((path) => footpath(THREE, path, ground, landmark.footpath !== false));
+    const people = landmark.people.map(([path, offset, child, cart], i) => {
+      const person = makePerson(THREE, landmark.clothes, i * 3 + path + Math.round(offset * 10) + (landmark.seed ?? 0), { child, material: clothes, cart });
+      return { person, path: landmark.paths[path], surface: surfaces[path], offset };
     });
     const options = { speed: landmark.speed, pause: landmark.pause };
+    // Shoppers walk on the supermarket's car park, which lies above the sloping meadow.
+    const market = landmark.floor && context.landmarks?.find((l) => l.id === landmark.floor);
+    const floor = market ? carParkTop(ground, market.at) + 0.0012 : -Infinity;
     const animate = (seconds) => {
+      const raining = live?.weather === 'rain';
       for (const p of people) {
         const at = walkAt(p.path, seconds, { ...options, offset: p.offset });
-        p.person.position.set(at.x, ground(at.x, at.z), at.z);
+        p.person.position.set(at.x, Math.max(p.surface.height(at.d), floor), at.z);
         face(p.person, at.dx, at.dz);
-        pose(p.person, seconds + p.offset * 3, at.walking);
+        pose(p.person, seconds + p.offset * 3, at.walking, raining);
       }
     };
     animate(0);
-    return { group: group(...people.map((p) => p.person)), top: 0.02, rise: false, animate, absolute: true };
+    const meshes = surfaces.filter((s) => s.mesh).map((s) => s.mesh);
+    return { group: group(...meshes, ...people.map((p) => p.person)), top: 0.02, rise: false, animate, absolute: true };
   },
 
   passengers({ THREE, group, material }, landmark, { ground, live, curve, stopU, railTop }) {
@@ -965,12 +1088,14 @@ function stationPassengers(THREE, group, landmark, ground, live, curve, stopU, r
     p.person.visible = p.size > 0.001;
     p.person.scale.setScalar(Math.max(0.001, p.size));
     p.person.position.set(here.x, here.y, here.z);
-    pose(p.person, seconds, walking);
+    pose(p.person, seconds, walking, raining);
   }
 
+  let raining = false;
   const animate = (seconds) => {
     const dt = last === null ? 0 : Math.min(0.1, Math.max(0, seconds - last));
     last = seconds;
+    raining = live?.weather === 'rain';
     const now = live?.phase ?? 'run';
     if (now === 'dwell' && phase !== 'dwell') {
       // The train is in: the waiting passengers board, two others get off.
@@ -1099,4 +1224,86 @@ function raisedPlatform({ box, cylinder, group }, landmark, { ground, curve, sto
   }
   if (modern) parts.push(box(0.017, 0.0024, 0.015, COLORS.red, end.x - ax, end.y - base + 0.006, end.z - az));
   return { parts, top: top + 0.035 };
+}
+
+const PATH_WIDTH = 0.0075;
+const PATH_STEP = 0.003;
+
+/**
+ * A footpath along a route of [x, z] points: { height(d), mesh } where height(d) is the walking
+ * surface at distance d along it. Its height is the highest ground across its width, smoothed
+ * along it, plus a little, so the path always lies on top of the grass (phone test 15.12.2026:
+ * people half in the grass). `visible` false: only the height, no gravel.
+ */
+function footpath(THREE, path, ground, visible) {
+  const length = pathLength(path);
+  const n = Math.max(2, Math.ceil(length / PATH_STEP));
+  const raw = [];
+  const across = [];
+  for (let i = 0; i <= n; i++) {
+    const p = pointAlong(path, (i / n) * length);
+    const side = [-p.dz, p.dx];
+    across.push({ p, side });
+    let high = -Infinity;
+    for (const k of [-1, -0.5, 0, 0.5, 1]) high = Math.max(high, ground(p.x + side[0] * k * PATH_WIDTH, p.z + side[1] * k * PATH_WIDTH));
+    raw.push(high);
+  }
+  const widened = raw.map((_, i) => Math.max(...raw.slice(Math.max(0, i - 2), i + 3)));
+  const heights = widened.map((_, i) => {
+    const part = widened.slice(Math.max(0, i - 2), i + 3);
+    return part.reduce((a, b) => a + b, 0) / part.length + 0.0009;
+  });
+  const height = (d) => {
+    const f = Math.min(n, Math.max(0, (d / length) * n));
+    const i = Math.min(n - 1, Math.floor(f));
+    return heights[i] + (heights[i + 1] - heights[i]) * (f - i);
+  };
+  if (!visible) return { height, mesh: null };
+  const positions = [];
+  const half = PATH_WIDTH / 2;
+  for (let i = 0; i < n; i++) {
+    const a = across[i];
+    const b = across[i + 1];
+    const ya = heights[i] - 0.0006;
+    const yb = heights[i + 1] - 0.0006;
+    const al = [a.p.x + a.side[0] * half, ya, a.p.z + a.side[1] * half];
+    const ar = [a.p.x - a.side[0] * half, ya, a.p.z - a.side[1] * half];
+    const bl = [b.p.x + b.side[0] * half, yb, b.p.z + b.side[1] * half];
+    const br = [b.p.x - b.side[0] * half, yb, b.p.z - b.side[1] * half];
+    positions.push(...al, ...br, ...ar, ...al, ...bl, ...br);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.computeVertexNormals();
+  const mesh = new THREE.Mesh(
+    geometry,
+    new THREE.MeshStandardMaterial({ color: '#cbbd96', roughness: 0.95, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }),
+  );
+  mesh.name = 'footpath';
+  return { height, mesh };
+}
+
+/** A shop sign: white letters on the sign colour, drawn once into a texture. */
+function signMaterial(THREE, text) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 42;
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#f08a24';
+  g.fillRect(0, 0, 256, 42);
+  g.fillStyle = '#ffffff';
+  g.font = 'bold 32px sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(text, 128, 23);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshStandardMaterial({ map: texture, roughness: 0.6 });
+}
+
+/** The supermarket's car park lies level on the highest ground under it (the meadow slopes). */
+function carParkTop(ground, [ax, az]) {
+  let top = -Infinity;
+  for (let x = -0.036; x <= 0.036; x += 0.012) for (let z = 0.022; z <= 0.064; z += 0.007) top = Math.max(top, ground(ax + x, az + z));
+  return top;
 }

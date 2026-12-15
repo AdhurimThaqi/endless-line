@@ -76,7 +76,10 @@ const trackingHint = createTrackingHint({
       timeline.hide();
     } else {
       scanGuide.hide();
-      if (!inspect.isOpen) timeline.show();
+      if (!inspect.isOpen) {
+        timeline.show();
+        offerWeatherTip();
+      }
     }
   },
 });
@@ -142,7 +145,48 @@ function showWeather() {
     option.tabIndex = on ? 0 : -1;
   }
 }
+// Phone test 15.12.2026: nobody found the weather. The button pulses and, once a visit, a tip
+// points at it a few seconds after the scene appears, until the menu has been opened once.
+const weatherTip = document.getElementById('weather-tip');
+const WEATHER_SEEN = 'endless-line.weather-seen';
+const weatherSeen = () => {
+  try {
+    return localStorage.getItem(WEATHER_SEEN) === '1';
+  } catch {
+    return false;
+  }
+};
+let weatherTipTimer = 0;
+if (!weatherSeen()) weatherButton.classList.add('is-new');
+function hideWeatherTip() {
+  clearTimeout(weatherTipTimer);
+  weatherTip.hidden = true;
+}
+function offerWeatherTip() {
+  if (weatherSeen() || weatherTip.dataset.shown) return;
+  clearTimeout(weatherTipTimer);
+  weatherTipTimer = setTimeout(() => {
+    if (!timeline.isShown || inspect.isOpen || !weatherMenu.hidden) return;
+    weatherTip.dataset.shown = '1';
+    weatherTip.hidden = false;
+    // The arrow points at the button's centre, whatever the width of the buttons beside it.
+    const box = weatherTip.offsetParent.getBoundingClientRect();
+    const button = weatherButton.getBoundingClientRect();
+    weatherTip.style.right = `${box.right - (button.left + button.width / 2) - 22}px`;
+    weatherTipTimer = setTimeout(hideWeatherTip, 9000);
+  }, 6000);
+}
+weatherTip.addEventListener('click', () => setWeatherMenu(true));
 function setWeatherMenu(open) {
+  if (open) {
+    hideWeatherTip();
+    weatherButton.classList.remove('is-new');
+    try {
+      localStorage.setItem(WEATHER_SEEN, '1');
+    } catch {
+      // private mode: the tip may come again next visit
+    }
+  }
   weatherMenu.hidden = !open;
   weatherButton.setAttribute('aria-expanded', String(open));
   if (open) weatherOptions.find((o) => o.dataset.weather === weather)?.focus();
@@ -231,6 +275,7 @@ inspect.onOpen(() => {
 inspect.onClose(() => {
   hud.classList.remove('is-inspecting');
   if (scene && !scanGuide.state) timeline.show(); // not while the AR ticket is lost
+  if (scene && !scanGuide.state) offerWeatherTip();
   cameraShape?.check(); // the phone may have been turned while inspecting
 });
 document.getElementById('inspect-info').addEventListener('click', () => card.open());
@@ -449,6 +494,7 @@ async function openFallback() {
   }
   showXr();
   timeline.show();
+  offerWeatherTip();
   showHint('Drag to look around');
   buildUp();
   sound.setPresent(true);

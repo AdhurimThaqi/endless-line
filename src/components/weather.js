@@ -103,6 +103,8 @@ export function registerWeather(AFRAME) {
       const island = this.el.querySelector('#scenery')?.components['track-scenery']?.model;
       if (!island) return;
       if (!this.rig) this.buildRig(island);
+      const live = this.el.querySelector('#scenery')?.components['track-scenery']?.live;
+      if (live) live.weather = this.data.mode; // people open their umbrellas in the rain
       const mode = this.data.mode;
       let busy = false;
       for (const key of Object.keys(this.amount)) {

@@ -73,9 +73,9 @@ export const LEVEL = {
   clack: 0.12,
   signal: 0.16, // gong, hand bell, door beeps, conductor's whistle
   thunder: 0.35,
-  announceArrive: 0.5,
-  announceDepart: 0.5,
-  conductor: 0.4,
+  announceArrive: 0.75, // over loudspeakers: clearly above the trains
+  announceDepart: 0.75,
+  conductor: 0.6,
   gong: 0.3,
   doors: 0.25,
   steamPass: 0.5,
@@ -239,7 +239,7 @@ export function createSound({
   // Cars give way to the trains; the trains' recordings give way to an announcement.
   const duck = (voice) => {
     if (voice.name === 'car' && loudPlaying()) return 0.5;
-    if (LOUD.has(voice.name) && voicePlaying()) return 0.55;
+    if (LOUD.has(voice.name) && voicePlaying()) return 0.4;
     return 1;
   };
 

@@ -80,7 +80,12 @@ export const LANDMARKS = [
   ...villagers('new', 3, 4, 3),
   { id: 'farmer', kind: 'walkers', from: 0, until: 2, clothes: 0, at: [0.072, 0.15], clear: 0, paths: [[[0.072, 0.13], [0.072, 0.171]]], people: [[0, 0.3]] },
   { id: 'town', kind: 'walkers', from: 3, clothes: 4, at: [-0.25, 0], clear: 0, paths: [[[-0.35, 0.002], [-0.16, 0.006]]], people: [[0, 0.1], [0, 0.55]] },
-  { id: 'kids', kind: 'walkers', from: 4, clothes: 4, at: [-0.255, 0.014], clear: 0, paths: [[[-0.272, 0.006], [-0.24, 0.024]]], people: [[0, 0, true], [0, 0.5, true]], speed: 0.016, pause: 0.6 },
+  { id: 'kids', kind: 'walkers', footpath: false, from: 4, clothes: 4, at: [-0.255, 0.014], clear: 0, paths: [[[-0.272, 0.006], [-0.24, 0.024]]], people: [[0, 0, true], [0, 0.5, true]], speed: 0.016, pause: 0.6 },
+  // More everyday life in the newer valley (user feedback 15.12.2026).
+  { id: 'market', kind: 'market', from: 3, at: [0.45, 0.092], clear: 0, box: [0.058, 0.064], boxAt: [0.45, 0.122] },
+  { id: 'shoppers', kind: 'walkers', footpath: false, floor: 'market', from: 3, clothes: 4, seed: 11, at: [0.45, 0.14], clear: 0, paths: [[[0.432, 0.152], [0.446, 0.118]], [[0.476, 0.15], [0.456, 0.118]]], people: [[0, 0.1, false, true], [1, 0.55, false, false]], pause: 3 },
+  { id: 'busstop', kind: 'busstop', from: 3, at: [-0.12, 0.215], clear: 0.022 },
+  { id: 'cyclists', kind: 'cyclists', from: 4, at: [0, 0], clear: 0 },
   { id: 'passengers-old', kind: 'passengers', from: 0, until: 1, clothes: 0, at: STATION_AT, clear: 0 },
   { id: 'passengers-mid', kind: 'passengers', from: 2, until: 2, clothes: 2, at: STATION_AT, clear: 0 },
   { id: 'passengers-new', kind: 'passengers', from: 3, clothes: 4, at: STATION_AT, clear: 0 },
@@ -143,6 +148,20 @@ export function pinOfEra(era) {
  * Whether an island object at [x, z] has to make room for a landmark standing in that era.
  * @param {[number, number]} point
  */
+/** Shortest distance from an [x, z] point to a path of [x, z] points. */
+export function distanceToPath([px, pz], path) {
+  let best = Infinity;
+  for (let i = 1; i < path.length; i++) {
+    const [ax, az] = path[i - 1];
+    const [bx, bz] = path[i];
+    const dx = bx - ax;
+    const dz = bz - az;
+    const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz || 1)));
+    best = Math.min(best, Math.hypot(px - (ax + dx * t), pz - (az + dz * t)));
+  }
+  return best;
+}
+
 export function clearedByLandmark(point, era, landmarks = LANDMARKS) {
   return landmarks.some((l) => {
     if (!landmarkShown(l, era)) return false;
@@ -150,6 +169,10 @@ export function clearedByLandmark(point, era, landmarks = LANDMARKS) {
       // The band along the road, and a bit more round the tunnel mouths.
       const ends = [ROAD_POINTS[0], ROAD_POINTS.at(-1)];
       return distanceToRoad(point) < l.strip || ends.some(([x, z]) => Math.hypot(point[0] - x, point[1] - z) < 0.065);
+    }
+    if (l.paths && l.footpath !== false) {
+      // Footpaths (people walking): grass, bushes and trees make way along them.
+      return l.paths.some((path) => distanceToPath(point, path) < (l.pathClear ?? 0.014));
     }
     if (l.box) {
       // A rectangle (half sizes) round boxAt, or round `at`.

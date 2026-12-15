@@ -441,8 +441,9 @@ test.describe('Scenery around the track', () => {
     expect(s.triangles).toBeLessThanOrEqual(15_000);
     expect(s.landmarks).toBeGreaterThanOrEqual(20);
     // All eras' landmarks together (one era's set shows at a time): road and verges, fences and
-    // cows (14.12.2026); people and the raised station platforms (15.12.2026).
-    expect(s.landmarkTriangles).toBeLessThanOrEqual(14_000);
+    // cows (14.12.2026); people and the raised station platforms (15.12.2026); rounder people
+    // (about 250 triangles each), footpaths, supermarket, bus stop and cyclists (15.12.2026, later).
+    expect(s.landmarkTriangles).toBeLessThanOrEqual(22_000);
     expect(s.hasTrack).toBe(false); // the track is built in code
     // Centred on the ticket.
     expect(Math.abs(s.centre[0])).toBeLessThan(0.05);

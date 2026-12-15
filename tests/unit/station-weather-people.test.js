@@ -3,7 +3,7 @@ import { STOP, stopFactor } from '../../src/components/era-train.js';
 import { walkAt, CLOTHES } from '../../src/scenery/people.js';
 import { injectMood } from '../../src/scene/mood-shader.js';
 import { WEATHER_MIX } from '../../src/audio/sound.js';
-import { LANDMARKS, PINS, STATION_AT, landmarkShown } from '../../src/scenery/landmarks.js';
+import { LANDMARKS, PINS, STATION_AT, clearedByLandmark, distanceToPath, landmarkShown } from '../../src/scenery/landmarks.js';
 
 describe('station stop', () => {
   it('brakes evenly to the stop and never quite to 0 before it', () => {
@@ -41,8 +41,16 @@ describe('people', () => {
 
   it('dress for each of the five eras', () => {
     expect(CLOTHES).toHaveLength(5);
-    expect(CLOTHES[0].hats).toBe(true);
-    expect(CLOTHES[4].hats).toBe(false);
+    expect(CLOTHES[0].hats).toBeGreaterThan(0.5); // most wear a hat in 1902
+    expect(CLOTHES[4].hats).toBe(0);
+  });
+
+  it('keep grass off the footpaths', () => {
+    const lake = LANDMARKS.find((l) => l.id === 'villagers-lake') ?? LANDMARKS.find((l) => l.kind === 'walkers' && l.footpath !== false);
+    const [a, b] = lake.paths[0];
+    const middle = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    expect(clearedByLandmark(middle, lake.from ?? 0)).toBe(true);
+    expect(distanceToPath([0, 0], [[-1, 0.1], [1, 0.1]])).toBeCloseTo(0.1);
   });
 
   it('walk only on paths inside the island', () => {

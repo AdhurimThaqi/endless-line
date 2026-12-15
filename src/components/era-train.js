@@ -31,7 +31,7 @@ const PACE_S = 0.6; // seconds to brake to a stop or get back to speed
 // The station stop (setStop): brakes evenly over BRAKE ticket units, waits, pulls away the same.
 // dwellMs: long enough for the arrival and boarding announcements (15.12.2026); closeMs before
 // leaving, the doors close (door chime or the conductor's call).
-export const STOP = { brake: 0.09, dwellMs: 10500, closeMs: 1200, crawl: 0.05 };
+export const STOP = { brake: 0.09, dwellMs: 8500, closeMs: 1200, crawl: 0.05 };
 
 /**
  * Speed share near a stop: an even brake (v² falls in step with the distance left) and the same
