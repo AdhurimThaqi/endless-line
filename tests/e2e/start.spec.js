@@ -618,18 +618,36 @@ test.describe('F5 · sound', () => {
     await expect(page.locator('#sound-toggle')).toHaveAttribute('aria-pressed', 'false');
   });
 
-  test('the sound button sits beside Info and is easy to tap', async ({ page }) => {
+  test('sound and weather sit top right, easy to tap, clear of the era label (15.12.2026)', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 }); // the smallest phone tested
     await page.goto('/');
     await open3d(page);
-    // The Info button has an entrance animation: measure once it has settled.
-    const offset = async () => {
-      const sound = await page.locator('#sound-toggle').boundingBox();
-      const info = await page.locator('#info-open').boundingBox();
-      expect(sound.width).toBeGreaterThanOrEqual(44);
-      expect(sound.x + sound.width).toBeLessThanOrEqual(info.x);
-      return Math.abs(sound.y + sound.height / 2 - (info.y + info.height / 2));
-    };
-    await expect.poll(offset, { timeout: 8000 }).toBeLessThan(1.5); // one line
+    const controls = page.locator('#scene-controls');
+    await expect(controls).toBeVisible();
+    const sound = await page.locator('#sound-toggle').boundingBox();
+    const weather = await page.locator('#weather-toggle').boundingBox();
+    expect(sound.width).toBeGreaterThanOrEqual(44);
+    expect(weather.height).toBeGreaterThanOrEqual(44);
+    expect(sound.x + sound.width).toBeLessThanOrEqual(weather.x); // sound left, weather in the corner
+    expect(weather.x + weather.width).toBeLessThanOrEqual(375);
+    // The era label in the timeline is no longer covered by any button.
+    // (The label's box spans the card; its text is what must stay clear.)
+    const textRight = () =>
+      page.evaluate(() => {
+        const range = document.createRange();
+        range.selectNodeContents(document.getElementById('era-count'));
+        return range.getBoundingClientRect().right;
+      });
+    await expect.poll(async () => (await textRight()) <= (await page.locator('#info-open').boundingBox()).x).toBe(true);
+    // The menu opens below the button, on screen.
+    await page.locator('#weather-toggle').click();
+    const menu = await page.locator('#weather-menu').boundingBox();
+    expect(menu.y).toBeGreaterThan(weather.y + weather.height);
+    expect(menu.x).toBeGreaterThanOrEqual(0);
+    // They go with the timeline, e.g. while the info card is open.
+    await page.keyboard.press('Escape');
+    await page.locator('#info-open').click();
+    await expect(controls).toBeHidden();
   });
 });
 

@@ -16,6 +16,7 @@ import { createLandmarkPin } from './ui/landmark-pin.js';
 import { createInspectView } from './inspect/inspect-view.js';
 import { isTap } from './inspect/view-limits.js';
 import { createTimeline } from './ui/timeline.js';
+import { createVoiceCaption } from './ui/voice-caption.js';
 import { createTrackingHint, HINTS } from './ui/tracking-hint.js';
 import { createScanGuide } from './ui/scan-guide.js';
 import { guardTracker, readKeepShare } from './ar/track-guard.js';
@@ -51,11 +52,13 @@ let cameraShape = null; // AR only: restarts MindAR when the phone is turned
 const state = createEraState(eras.length);
 // F5 sound: one manager; what plays is driven by the train and the cars (src/audio/).
 const sound = createSound();
+const voiceCaption = createVoiceCaption(document.getElementById('voice-caption'));
 const sceneAudio = createSceneAudio({
   sound,
   getScene: () => scene,
   era: () => state.index,
   isQuiet: () => inspect.isOpen || card.isOpen,
+  onVoice: (name, seconds) => voiceCaption.show(name, seconds),
 });
 const timeline = createTimeline({ eras, state });
 // AR onboarding: while the target isn't found, the scan guide shows what to point at.
@@ -70,6 +73,7 @@ const trackingHint = createTrackingHint({
   show: (text) => {
     sound.setPresent(!text); // quiet while the ticket is lost
     if (text) {
+      sceneAudio.cancel(); // no announcement for a train nobody sees
       showHint(null);
       scanGuide.show(text === HINTS.lost ? 'lost' : 'searching');
       timeline.stop(); // nobody sees the train now
@@ -130,7 +134,24 @@ soundButton.addEventListener('click', () => {
   sound.setMuted(!sound.muted);
 });
 
-// Weather (15.12.2026): a small menu above the button; the button shows the current weather.
+// Weather and sound sit top right (#scene-controls) and come and go with the timeline: hidden
+// while scanning for the ticket and in inspect mode, like the timeline itself.
+const sceneControls = document.getElementById('scene-controls');
+const timelineRoot = document.getElementById('timeline');
+function followTimeline() {
+  const shown = !timelineRoot.hidden && !timelineRoot.classList.contains('is-leaving');
+  sceneControls.hidden = !shown;
+  hud.classList.toggle('has-controls', shown);
+  if (!shown) {
+    weatherMenu.hidden = true;
+    hud.classList.remove('has-menu');
+    weatherButton.setAttribute('aria-expanded', 'false');
+    hideWeatherTip();
+  }
+}
+new MutationObserver(followTimeline).observe(timelineRoot, { attributes: true, attributeFilter: ['hidden', 'class'] });
+
+// Weather (15.12.2026): a small menu below the button; the button shows the current weather.
 let weather = WEATHERS.includes(new URLSearchParams(location.search).get('weather')) ? new URLSearchParams(location.search).get('weather') : 'clear';
 const weatherButton = document.getElementById('weather-toggle');
 const weatherMenu = document.getElementById('weather-menu');
@@ -161,6 +182,7 @@ if (!weatherSeen()) weatherButton.classList.add('is-new');
 function hideWeatherTip() {
   clearTimeout(weatherTipTimer);
   weatherTip.hidden = true;
+  hud.classList.remove('has-tip');
 }
 function offerWeatherTip() {
   if (weatherSeen() || weatherTip.dataset.shown) return;
@@ -169,12 +191,9 @@ function offerWeatherTip() {
     if (!timeline.isShown || inspect.isOpen || !weatherMenu.hidden) return;
     weatherTip.dataset.shown = '1';
     weatherTip.hidden = false;
-    // The arrow points at the button's centre, whatever the width of the buttons beside it.
-    const box = weatherTip.offsetParent.getBoundingClientRect();
-    const button = weatherButton.getBoundingClientRect();
-    weatherTip.style.right = `${box.right - (button.left + button.width / 2) - 22}px`;
-    weatherTipTimer = setTimeout(hideWeatherTip, 9000);
-  }, 6000);
+    hud.classList.add('has-tip');
+    weatherTipTimer = setTimeout(hideWeatherTip, 10000);
+  }, 4000);
 }
 weatherTip.addEventListener('click', () => setWeatherMenu(true));
 function setWeatherMenu(open) {
@@ -188,6 +207,7 @@ function setWeatherMenu(open) {
     }
   }
   weatherMenu.hidden = !open;
+  hud.classList.toggle('has-menu', open);
   weatherButton.setAttribute('aria-expanded', String(open));
   if (open) weatherOptions.find((o) => o.dataset.weather === weather)?.focus();
 }
@@ -268,6 +288,7 @@ createLandmarkPin({
 
 inspect.onOpen(() => {
   sound.stopEffects();
+  sceneAudio.cancel(); // also hides a voice's caption
   timeline.stop();
   timeline.hide();
   hud.classList.add('is-inspecting'); // the hint steps aside
@@ -392,6 +413,7 @@ async function prepare(mode) {
   timeline.stop(); // the new scene is built for the current era; Play must not move on meanwhile
   sound.setPresent(false); // leaving AR or the 3D view: everything fades out
   sound.stopEffects(0.3);
+  sceneAudio.cancel();
   card.close();
   inspect.close();
   destroyScene(scene);

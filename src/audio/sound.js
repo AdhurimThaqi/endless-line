@@ -75,7 +75,7 @@ export const LEVEL = {
   thunder: 0.35,
   announceArrive: 0.75, // over loudspeakers: clearly above the trains
   announceDepart: 0.75,
-  conductor: 0.6,
+  conductor: 0.8, // a short shout: as loud as the announcements
   gong: 0.3,
   doors: 0.25,
   steamPass: 0.5,
@@ -365,6 +365,10 @@ export function createSound({
     },
     pass(follow, era) {
       return era === 0 ? play('steamPass', { follow }) : play('pass', { follow, rate: passRate(era) });
+    },
+    /** Length of a loaded sound in seconds (0 until decoded). */
+    duration(name) {
+      return buffers?.[name]?.duration ?? 0;
     },
     /** A recorded station sound or voice: 'gong', 'doors', 'conductor', 'announceArrive', 'announceDepart'. */
     station(name, follow) {

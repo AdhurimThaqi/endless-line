@@ -9,7 +9,7 @@
     <title>Endless Line</title>
     <meta
       name="description"
-      content="117 years of Swiss rail, on your table. Scan the ticket card and watch a train travel from 1902 to today."
+      content="117 years of Swiss rail, on your table. Scan the ticket card and watch a train travel from 1902 to 2019."
     />
     <meta name="theme-color" content="#0f1420" />
     <!-- The page is dark already: stops Samsung Internet's dark mode (and Chrome's auto dark)
@@ -22,7 +22,7 @@
     <meta property="og:title" content="Endless Line" />
     <meta
       property="og:description"
-      content="117 years of Swiss rail, on your table. Scan the ticket card and watch a train travel from 1902 to today."
+      content="117 years of Swiss rail, on your table. Scan the ticket card and watch a train travel from 1902 to 2019."
     />
     <meta name="twitter:card" content="summary_large_image" />
 
@@ -155,6 +155,39 @@
 
     <div id="hud" class="hud" hidden>
       <p id="hint" class="hint" aria-live="polite" hidden></p>
+      <!-- Weather and sound (15.12.2026): top right, out of the timeline card, which was too
+           crowded on small phones; shown together with the timeline (main.js). -->
+      <div id="scene-controls" class="scene-controls" hidden>
+          <button id="weather-toggle" class="weather-btn" type="button" aria-label="Weather: Clear" aria-haspopup="true" aria-expanded="false" aria-controls="weather-menu">
+            <svg class="weather-icon" data-weather-icon="clear" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2" /><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg><svg class="weather-icon" data-weather-icon="rain" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14a3.6 3.6 0 0 1-.4-7.2A5.5 5.5 0 0 1 17.2 8.6 3.9 3.9 0 0 1 17 14z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M8.5 17l-1 3M12.5 17l-1 3M16.5 17l-1 3" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg><svg class="weather-icon" data-weather-icon="snow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 6.5l2.5-2M9.5 19.5 12 17.5l2.5 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg><svg class="weather-icon" data-weather-icon="fog" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h12M6 12h14M4 16h11M18 16h2" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+            <span class="weather-label">Weather</span>
+          </button>
+          <p id="weather-tip" class="weather-tip" role="status" hidden>
+            <span>Change the weather</span>
+            <small>Rain, snow or fog: tap here</small>
+          </p>
+          <div id="weather-menu" class="weather-menu" role="radiogroup" aria-label="Weather" hidden>
+            <button type="button" role="radio" class="weather-option" data-weather="clear" aria-checked="true">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2" /><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg><span>Clear</span>
+            </button>
+            <button type="button" role="radio" class="weather-option" data-weather="rain" aria-checked="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14a3.6 3.6 0 0 1-.4-7.2A5.5 5.5 0 0 1 17.2 8.6 3.9 3.9 0 0 1 17 14z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M8.5 17l-1 3M12.5 17l-1 3M16.5 17l-1 3" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg><span>Rain</span>
+            </button>
+            <button type="button" role="radio" class="weather-option" data-weather="snow" aria-checked="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 6.5l2.5-2M9.5 19.5 12 17.5l2.5 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg><span>Snow</span>
+            </button>
+            <button type="button" role="radio" class="weather-option" data-weather="fog" aria-checked="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h12M6 12h14M4 16h11M18 16h2" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg><span>Fog</span>
+            </button>
+          </div>
+          <button id="sound-toggle" class="sound-btn" type="button" aria-label="Sound" aria-pressed="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" />
+              <path class="sound-waves" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.6 7.6 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+              <path class="sound-off" d="M15.5 9.5l5 5M20.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            </svg>
+          </button>
+      </div>
       <!-- AR onboarding while the target isn't found (src/ui/scan-guide.js) -->
       <div id="scan-guide" class="scan-guide" aria-live="polite" hidden>
         <div class="scan-frame">
@@ -193,6 +226,8 @@
 
       <!-- F4 timeline. Stops and labels come from content.js (src/ui/timeline.js). -->
       <section id="timeline" class="timeline" aria-label="Timeline" hidden>
+        <!-- What a station voice says, while it plays (src/audio/scene-audio.js). -->
+        <p id="voice-caption" class="voice-caption" aria-live="polite" hidden></p>
         <div class="timeline-head">
           <p id="era-count" class="era-count" aria-hidden="true">Era 1 of 5</p>
           <p id="era-year" class="era-year" aria-hidden="true">1902</p>
@@ -200,34 +235,6 @@
           <p id="era-status" class="era-status" aria-live="polite" hidden></p>
         </div>
         <div class="timeline-actions">
-          <button id="weather-toggle" class="sound-btn weather-btn" type="button" aria-label="Weather: Clear" aria-haspopup="true" aria-expanded="false" aria-controls="weather-menu">
-            <svg class="weather-icon" data-weather-icon="clear" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2" /><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg><svg class="weather-icon" data-weather-icon="rain" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14a3.6 3.6 0 0 1-.4-7.2A5.5 5.5 0 0 1 17.2 8.6 3.9 3.9 0 0 1 17 14z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M8.5 17l-1 3M12.5 17l-1 3M16.5 17l-1 3" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg><svg class="weather-icon" data-weather-icon="snow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 6.5l2.5-2M9.5 19.5 12 17.5l2.5 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg><svg class="weather-icon" data-weather-icon="fog" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h12M6 12h14M4 16h11M18 16h2" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
-          </button>
-          <p id="weather-tip" class="weather-tip" role="status" hidden>
-            <span>Change the weather</span>
-            <small>Rain, snow or fog: tap here</small>
-          </p>
-          <div id="weather-menu" class="weather-menu" role="radiogroup" aria-label="Weather" hidden>
-            <button type="button" role="radio" class="weather-option" data-weather="clear" aria-checked="true">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2" /><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg><span>Clear</span>
-            </button>
-            <button type="button" role="radio" class="weather-option" data-weather="rain" aria-checked="false">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14a3.6 3.6 0 0 1-.4-7.2A5.5 5.5 0 0 1 17.2 8.6 3.9 3.9 0 0 1 17 14z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M8.5 17l-1 3M12.5 17l-1 3M16.5 17l-1 3" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg><span>Rain</span>
-            </button>
-            <button type="button" role="radio" class="weather-option" data-weather="snow" aria-checked="false">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 6.5l2.5-2M9.5 19.5 12 17.5l2.5 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg><span>Snow</span>
-            </button>
-            <button type="button" role="radio" class="weather-option" data-weather="fog" aria-checked="false">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h12M6 12h14M4 16h11M18 16h2" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg><span>Fog</span>
-            </button>
-          </div>
-          <button id="sound-toggle" class="sound-btn" type="button" aria-label="Sound" aria-pressed="true">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" />
-              <path class="sound-waves" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.6 7.6 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-              <path class="sound-off" d="M15.5 9.5l5 5M20.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-            </svg>
-          </button>
           <button id="info-open" class="info-btn" type="button" aria-haspopup="dialog" aria-controls="info-card">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2" /><path d="M11 10.5h2V17h-2zM11 7h2v2h-2z" fill="currentColor" /></svg>
             <span>Info</span>
@@ -263,7 +270,7 @@
             </button>
           </div>
         </header>
-        <p class="inspect-hint">Drag to turn · pinch to zoom</p>
+        <p class="inspect-hint">Drag to turn. Get closer with the phone camera to see details.</p>
       </section>
 
       <!-- F6 info card about the current train (src/ui/info-card.js). Texts come from content.js. -->

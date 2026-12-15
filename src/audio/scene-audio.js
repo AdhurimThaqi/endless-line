@@ -24,7 +24,12 @@ const FIRST_ROAD_ERA = 2; // the road and its cars arrive in 1964
  *   era: () => number, isQuiet: () => boolean }} options
  *   isQuiet: true while the train is not the subject (inspect mode, the info card).
  */
-export function createSceneAudio({ sound, getScene, era, isQuiet }) {
+/**
+ * @param {object} options
+ * @param {(name: string, seconds: number) => void} [options.onVoice] Called when a station voice
+ *   starts ('announceArrive', 'announceDepart', 'conductor'), with its length: the caption.
+ */
+export function createSceneAudio({ sound, getScene, era, isQuiet, onVoice = () => {} }) {
   const approach = createApproachTrigger();
   let wired = null; // the train entity whose station events we listen to
   let beat = { s: null, chuff: 0, clack: 0, n: 0 };
@@ -34,6 +39,21 @@ export function createSceneAudio({ sound, getScene, era, isQuiet }) {
   let raf = 0;
   let frame = null; // this frame's view: see read()
   let track = null; // { curve, points: island-space samples }
+  const pending = new Set(); // timers of station voices and signals still to come
+
+  /** Runs fn after ms, unless cancel() comes first (era change, ticket lost, inspect, leaving). */
+  function later(fn, ms) {
+    const id = setTimeout(() => {
+      pending.delete(id);
+      fn();
+    }, ms);
+    pending.add(id);
+  }
+  function cancel() {
+    for (const id of pending) clearTimeout(id);
+    pending.clear();
+    onVoice(null, 0); // and the caption of a voice already playing
+  }
 
   function tick() {
     raf = requestAnimationFrame(tick);
@@ -47,7 +67,10 @@ export function createSceneAudio({ sound, getScene, era, isQuiet }) {
     const index = era();
     if (index !== lastEra) {
       // Another train: its sounds stop; the triggers start over.
-      if (lastEra !== null) sound.stopEffects();
+      if (lastEra !== null) {
+        sound.stopEffects();
+        cancel(); // nothing of the old train's stop may still come
+      }
       lastEra = index;
       approach.reset();
       beat = { s: null, chuff: 0, clack: 0, n: 0 };
@@ -135,7 +158,14 @@ export function createSceneAudio({ sound, getScene, era, isQuiet }) {
     if (announced || index < 2) return;
     announced = true;
     sound.signal('gong', frame.mix(stationPoint()));
-    setTimeout(() => era() === index && !isQuiet() && sound.station('announceArrive', publicAddress), 2200);
+    later(() => era() === index && !isQuiet() && say('announceArrive'), 2200);
+  }
+
+  /** A station voice over the loudspeakers; its caption shows while it plays. */
+  function say(name) {
+    const played = sound.station(name, publicAddress);
+    if (played) onVoice(name, sound.duration(name));
+    return played;
   }
 
   /** Station announcements come over loudspeakers: heard everywhere, from the station's side. */
@@ -189,8 +219,10 @@ export function createSceneAudio({ sound, getScene, era, isQuiet }) {
         sound.hiss(frame?.mix(frame.train));
         sound.signal('bell', station());
       }
-      // 1992 on: "please board", once the train stands, before the doors close.
-      if (index >= 3) setTimeout(() => active() && era() === index && sound.station('announceDepart', publicAddress), 1400);
+      // Phone test 15.12.2026: the voices were missed. Each stop now has one as the train stands:
+      // the conductor's "Einsteigen!" up to 1964, "please board" from 1992.
+      const voice = index >= 3 ? 'announceDepart' : 'conductor';
+      later(() => active() && era() === index && say(voice), index >= 3 ? 1400 : 1600);
     });
     trainEl.addEventListener('train-closing', () => {
       if (!active()) return;
@@ -198,9 +230,8 @@ export function createSceneAudio({ sound, getScene, era, isQuiet }) {
         sound.signal('doors', station());
         return;
       }
-      // Earlier: the conductor calls "Einsteigen!" and blows the whistle.
-      sound.station('conductor', publicAddress);
-      setTimeout(() => active() && sound.signal('whistle', station()), 1100);
+      // Earlier: the conductor blows his whistle (he called "Einsteigen!" as the train stopped).
+      sound.signal('whistle', station());
     });
     trainEl.addEventListener('train-departing', () => {
       sound.stopSound('arrive', 1.2); // its tail gives way to the departure
@@ -244,8 +275,11 @@ export function createSceneAudio({ sound, getScene, era, isQuiet }) {
       cancelAnimationFrame(raf);
       raf = 0;
       lastEra = null;
+      cancel();
       sound.stopEffects(0.3);
     },
+    /** Cancels voices and signals still to come (ticket lost, inspect mode opened). */
+    cancel,
   };
 }
 

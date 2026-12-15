@@ -227,6 +227,7 @@ body.is-xr {
   transform: translateX(-50%);
   margin: 0;
   padding: 8px 18px;
+  width: max-content; /* else left: 50% leaves it half the screen and it wraps */
   max-width: calc(100% - var(--space) * 2);
   border-radius: var(--radius);
   background: rgb(15 20 32 / 0.8);
@@ -658,8 +659,8 @@ body.is-xr {
   animation: timeline-item-enter 0.42s ease-out both;
 }
 
-.timeline > :nth-child(2) { animation-delay: 0.06s; }
-.timeline > :nth-child(3) { animation-delay: 0.12s; }
+.timeline > :nth-child(3) { animation-delay: 0.06s; }
+.timeline > :nth-child(4) { animation-delay: 0.12s; }
 
 .timeline.is-leaving {
   animation: timeline-leave 0.24s ease-in both;
@@ -743,7 +744,7 @@ body.is-xr {
   height: 20px;
 }
 
-/* Sound and Info share the timeline's top-right corner. */
+/* Info sits in the timeline's top-right corner (weather and sound: .scene-controls). */
 .timeline-actions {
   position: absolute;
   top: 8px;
@@ -788,7 +789,90 @@ body.is-xr {
   color: var(--text-muted);
 }
 
-/* Weather (15.12.2026): the button shows the current weather; it opens a small menu above. */
+/* Weather and sound (15.12.2026): top right, above the scene. They were in the timeline card,
+   where on small phones they covered the era label, and nobody found the weather there. */
+.scene-controls {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 12px);
+  right: calc(env(safe-area-inset-right) + 12px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+  animation: controls-in 0.35s ease-out both;
+}
+
+.scene-controls[hidden] {
+  display: none;
+}
+
+.scene-controls .sound-btn {
+  order: -1; /* sound on the left, the labelled weather button in the corner */
+  background: rgb(15 20 32 / 0.82);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+@keyframes controls-in {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* While the controls show, the short hint sits below them; the weather tip takes its place. */
+.hud.has-controls .hint {
+  top: calc(env(safe-area-inset-top) + 68px);
+}
+
+.hud.has-tip .hint,
+.hud.has-menu .hint,
+.hud.is-reading .scene-controls,
+.hud.is-inspecting .scene-controls {
+  display: none;
+}
+
+/* Phones held sideways: a lower timeline card, so more of the island shows above it. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .timeline {
+    padding: 8px 16px 6px;
+  }
+
+  .timeline .era-count {
+    display: none;
+  }
+
+  .timeline .era-year {
+    font-size: 1.9rem;
+  }
+
+  .hud.has-controls .hint {
+    top: calc(env(safe-area-inset-top) + 12px);
+  }
+}
+
+.weather-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: var(--tap-size);
+  padding: 0 15px 0 12px;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 999px;
+  background: rgb(15 20 32 / 0.82);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: var(--text-color);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.weather-btn svg {
+  width: 21px;
+  height: 21px;
+}
+
 .weather-btn .weather-icon {
   display: none;
 }
@@ -800,16 +884,54 @@ body.is-xr {
   display: block;
 }
 
+.weather-btn[aria-expanded='true'] {
+  border-color: var(--accent-color);
+}
+
+.weather-btn:focus-visible {
+  outline: 3px solid var(--accent-color);
+  outline-offset: 3px;
+}
+
+/* Until the weather has been tried: a soft ring pulses round the button and a dot marks it. */
+.weather-btn.is-new::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border: 2px solid var(--accent-color);
+  border-radius: 999px;
+  animation: weather-pulse 2.2s ease-out infinite;
+  pointer-events: none;
+}
+
+.weather-btn.is-new::before {
+  content: '';
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid #0f1420;
+  border-radius: 50%;
+  background: var(--accent-color);
+}
+
+@keyframes weather-pulse {
+  0% { opacity: 0.9; transform: scale(0.96); }
+  70%, 100% { opacity: 0; transform: scale(1.18); }
+}
+
+/* The menu drops down below the controls, right-aligned, so it stays on screen. */
 .weather-menu {
   position: absolute;
+  top: calc(100% + 10px);
   right: 0;
-  bottom: calc(100% + 18px);
   display: flex;
   gap: 4px;
   padding: 6px;
   border: 1px solid rgb(255 255 255 / 0.14);
   border-radius: 16px;
-  background: var(--surface-color);
+  background: rgb(15 20 32 / 0.94);
   box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
   animation: weather-menu-in 0.18s ease-out both;
 }
@@ -818,51 +940,21 @@ body.is-xr {
   display: none;
 }
 
-/* Until the weather has been tried: a soft ring pulses round the button, and a tip once a visit. */
-.weather-btn {
-  position: relative;
-}
-
-.weather-btn.is-new::after {
-  content: '';
-  position: absolute;
-  inset: -4px;
-  border: 2px solid var(--accent-color);
-  border-radius: 50%;
-  animation: weather-pulse 2.2s ease-out infinite;
-  pointer-events: none;
-}
-
-.weather-btn.is-new::before {
-  content: '';
-  position: absolute;
-  top: 1px;
-  right: 1px;
-  width: 9px;
-  height: 9px;
-  border: 2px solid var(--surface-color);
-  border-radius: 50%;
-  background: var(--accent-color);
-}
-
-@keyframes weather-pulse {
-  0% { opacity: 0.9; transform: scale(0.92); }
-  70%, 100% { opacity: 0; transform: scale(1.35); }
-}
-
+/* The tip, once a visit: under the weather button, its arrow pointing up at it. */
 .weather-tip {
   position: absolute;
-  right: 72px;
-  bottom: calc(100% + 16px);
+  top: calc(100% + 14px);
+  right: 0;
   display: grid;
   gap: 1px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
   margin: 0;
-  padding: 9px 13px 10px;
+  padding: 9px 14px 10px;
   border-radius: 12px;
   background: var(--accent-color);
   color: #fff;
   box-shadow: 0 10px 26px rgb(0 0 0 / 0.35);
-  white-space: nowrap;
   cursor: pointer;
   animation: weather-tip-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
 }
@@ -874,17 +966,16 @@ body.is-xr {
 
 .weather-tip small {
   font-size: 0.8rem;
-  opacity: 0.9;
+  opacity: 0.92;
 }
 
-/* The arrow down to the weather button. */
 .weather-tip::after {
   content: '';
   position: absolute;
-  right: 14px;
-  top: 100%;
+  right: 50px;
+  bottom: 100%;
   border: 8px solid transparent;
-  border-top-color: var(--accent-color);
+  border-bottom-color: var(--accent-color);
 }
 
 .weather-tip[hidden] {
@@ -892,7 +983,7 @@ body.is-xr {
 }
 
 @keyframes weather-tip-in {
-  from { opacity: 0; transform: translateY(8px); }
+  from { opacity: 0; transform: translateY(-8px); }
   to { opacity: 1; transform: none; }
 }
 
@@ -918,7 +1009,7 @@ body.is-xr {
 }
 
 .weather-option[aria-checked='true'] {
-  background: rgb(255 255 255 / 0.1);
+  background: rgb(255 255 255 / 0.08);
   color: var(--text-color);
 }
 
@@ -927,18 +1018,59 @@ body.is-xr {
 }
 
 .weather-option:focus-visible {
-  outline: 3px solid var(--accent-color);
-  outline-offset: -3px;
+  outline: 2px solid var(--accent-color);
+  outline-offset: -2px;
 }
 
 @keyframes weather-menu-in {
-  from { opacity: 0; transform: translateY(6px); }
+  from { opacity: 0; transform: translateY(-6px); }
   to { opacity: 1; transform: none; }
 }
 
+/* What a station voice says, just above the timeline card, like a subtitle. */
+.voice-caption {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: 100%;
+  margin: 0;
+  padding: 7px 14px 7px 11px;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 999px;
+  background: rgb(15 20 32 / 0.92);
+  color: var(--text-color);
+  font-size: 0.92rem;
+  line-height: 1.3;
+  transform: translateX(-50%);
+  pointer-events: none;
+  animation: caption-in 0.25s ease-out both;
+}
+
+.voice-caption svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--accent-color);
+}
+
+.voice-caption[hidden] {
+  display: none;
+}
+
+@keyframes caption-in {
+  from { opacity: 0; transform: translate(-50%, 6px); }
+  to { opacity: 1; transform: translateX(-50%); }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .weather-menu { animation: none; }
-  .weather-tip { animation: none; }
+  .scene-controls,
+  .weather-menu,
+  .weather-tip,
+  .voice-caption { animation: none; }
   .weather-btn.is-new::after { animation: none; opacity: 0.8; }
 }
 
