@@ -8,7 +8,9 @@
 //   rise    true: grows upwards out of the ground (buildings, towers); false: grows in place
 //   animate (seconds) => void, for moving parts (cars, rotor blades)
 
-import { LAKE, ROAD, carDistance, roadPath } from './landmarks.js';
+import { LAKE, ROAD, STATION_AT, carDistance, roadPath } from './landmarks.js';
+import { face, makePerson, pose, walkAt } from './people.js';
+import { RAIL_TOP } from '../track/track-geometry.js';
 
 export const COLORS = {
   wood: '#895a37',
@@ -264,7 +266,8 @@ const BUILDERS = {
     return { group: g, top: 0.1, absolute: true, rise: true };
   },
 
-  'station-old'({ box, roof, group }) {
+  'station-old'(kit, landmark, context) {
+    const { box, roof, group } = kit;
     // Wooden station building behind a low platform along the track.
     const building = group(
       box(0.05, 0.022, 0.02, COLORS.wood, 0, 0, 0.004),
@@ -274,8 +277,9 @@ const BUILDERS = {
       box(0.008, 0.01, 0.001, COLORS.window, 0.014, 0.006, -0.0065),
       box(0.007, 0.013, 0.001, COLORS.woodDark, 0, 0.004, -0.0065), // door
     );
-    const platform = box(0.11, 0.004, 0.016, COLORS.plaster, 0, 0, -0.02);
-    return { group: group(building, platform), top: 0.045, rise: true };
+    const raised = raisedPlatform(kit, landmark, context, false);
+    const parts = raised ? raised.parts : [box(0.11, 0.004, 0.016, COLORS.plaster, 0, 0, -0.02)];
+    return { group: group(building, ...parts), top: raised ? raised.top : 0.045, rise: true };
   },
 
   'water-tower'({ box, cylinder, group, THREE }) {
@@ -293,7 +297,8 @@ const BUILDERS = {
     return { group: group(...legs, tank, ...hoops, cap, spout), top: 0.065, rise: true };
   },
 
-  'power-plant'({ box, roof, cylinder, group, THREE }) {
+  'power-plant'(kit, landmark, context) {
+    const { box, roof, cylinder, group, THREE } = kit;
     const hall = group(
       box(0.075, 0.032, 0.034, COLORS.plaster),
       roof(0.079, 0.012, 0.038, COLORS.roof, 0, 0.032, 0),
@@ -301,8 +306,9 @@ const BUILDERS = {
     // Tall arched-looking windows along the front.
     for (let i = -2; i <= 2; i++) hall.add(box(0.006, 0.018, 0.001, COLORS.window, i * 0.013, 0.007, 0.0175));
     // Penstock: the pipe bringing water down from the mountain behind.
-    const start = new THREE.Vector3(0.02, 0.012, -0.016);
-    const end = new THREE.Vector3(0.03, 0.058, -0.04);
+    // It comes down beside the hall, not behind it, so it can be seen from the front.
+    const start = new THREE.Vector3(0.038, 0.012, 0.002);
+    const end = new THREE.Vector3(0.078, 0.058, -0.014);
     const length = start.distanceTo(end);
     const pipe = cylinder(0.0035, 0.0035, length, COLORS.steel);
     pipe.position.copy(start).lerp(end, 0.5);
@@ -324,7 +330,42 @@ const BUILDERS = {
       box(0.022, 0.0015, 0.0015, COLORS.steel, 0, 0.05, 0),
     );
     pylon.position.set(-0.06, 0, 0.005);
-    return { group: group(hall, pipe, ...anchors, ledge, pylon), top: 0.06, rise: true };
+
+    // Made easy to read (user feedback 15.12.2026): water visibly runs down the pipe, a turbine
+    // wheel spins by the hall, and power pulses run from the pylon into the overhead line.
+    const flow = new THREE.Vector3().subVectors(start, end);
+    const dashes = [0, 1, 2, 3].map(() => {
+      const dash = box(0.0076, 0.0024, 0.0076, '#7fd0ff', 0, -0.0012, 0, { emissive: '#2a7fb8', emissiveIntensity: 0.6 });
+      dash.material.userData.eraMood = true; // keeps its colour in the old photo eras: the energy stands out
+      const holder = group(dash);
+      holder.quaternion.copy(pipe.quaternion);
+      holder.userData.moving = true;
+      return holder;
+    });
+    const wheel = group();
+    for (let i = 0; i < 6; i++) {
+      const blade = box(0.0016, 0.013, 0.0012, COLORS.steel, 0, -0.0065, 0);
+      blade.rotation.z = (i / 6) * Math.PI;
+      wheel.add(blade);
+    }
+    wheel.add(cylinder(0.0028, 0.0028, 0.003, '#7fd0ff', 0, -0.0015, 0, 8).rotateX(Math.PI / 2));
+    hall.add(box(0.016, 0.019, 0.004, COLORS.stone, 0.03, 0, 0.0185)); // the turbine's housing
+    wheel.position.set(0.03, 0.0095, 0.0218); // on the turbine housing, facing out
+    wheel.userData.moving = true;
+
+    const feeder = buildFeeder(kit, landmark, context, new THREE.Vector3(-0.06, 0.06, 0.005));
+    const animate = (seconds) => {
+      dashes.forEach((holder, i) => {
+        const t = (seconds * 0.55 + i / dashes.length) % 1;
+        holder.position.copy(end).addScaledVector(flow, t);
+      });
+      wheel.rotation.z = -seconds * 5;
+      feeder?.animate(seconds);
+    };
+    animate(0);
+    const parts = [hall, pipe, ...anchors, ledge, pylon, ...dashes, wheel];
+    if (feeder) parts.push(feeder.group);
+    return { group: group(...parts), top: 0.06, rise: true, animate };
   },
 
   road({ box, group, material, THREE }, _landmark, { ground }) {
@@ -625,17 +666,44 @@ const BUILDERS = {
     return { group: g, top: h + 0.012, rise: true };
   },
 
-  'station-new'({ box, group }) {
-    const platform = box(0.12, 0.004, 0.016, COLORS.plaster, 0, 0, -0.02);
-    const posts = [-0.045, -0.015, 0.015, 0.045].map((x) => box(0.0016, 0.02, 0.0016, COLORS.steel, x, 0.004, -0.02));
-    const canopy = box(0.11, 0.0022, 0.02, COLORS.white, 0, 0.024, -0.02);
-    const stripe = box(0.11, 0.0024, 0.0012, COLORS.red, 0, 0.0238, -0.0302);
+  'station-new'(kit, landmark, context) {
+    const { box, group } = kit;
+    const raised = raisedPlatform(kit, landmark, context, true);
     const hall = group(
       box(0.05, 0.026, 0.022, '#c9ccd1', 0, 0, 0.006),
       box(0.046, 0.012, 0.001, COLORS.window, 0, 0.008, -0.0052), // glass front
       box(0.05, 0.003, 0.001, COLORS.red, 0, 0.022, -0.0052),
     );
+    if (raised) return { group: group(...raised.parts, hall), top: raised.top, rise: true };
+    const platform = box(0.12, 0.004, 0.016, COLORS.plaster, 0, 0, -0.02);
+    const posts = [-0.045, -0.015, 0.015, 0.045].map((x) => box(0.0016, 0.02, 0.0016, COLORS.steel, x, 0.004, -0.02));
+    const canopy = box(0.11, 0.0022, 0.02, COLORS.white, 0, 0.024, -0.02);
+    const stripe = box(0.11, 0.0024, 0.0012, COLORS.red, 0, 0.0238, -0.0302);
     return { group: group(platform, ...posts, canopy, stripe, hall), top: 0.042, rise: true };
+  },
+
+  walkers({ THREE, group, material }, landmark, { ground }) {
+    const clothes = material('#ffffff', { vertexColors: true });
+    const people = landmark.people.map(([path, offset, child], i) => {
+      const person = makePerson(THREE, landmark.clothes, i * 3 + path + Math.round(offset * 10), { child, material: clothes });
+      return { person, path: landmark.paths[path], offset };
+    });
+    const options = { speed: landmark.speed, pause: landmark.pause };
+    const animate = (seconds) => {
+      for (const p of people) {
+        const at = walkAt(p.path, seconds, { ...options, offset: p.offset });
+        p.person.position.set(at.x, ground(at.x, at.z), at.z);
+        face(p.person, at.dx, at.dz);
+        pose(p.person, seconds + p.offset * 3, at.walking);
+      }
+    };
+    animate(0);
+    return { group: group(...people.map((p) => p.person)), top: 0.02, rise: false, animate, absolute: true };
+  },
+
+  passengers({ THREE, group, material }, landmark, { ground, live, curve, stopU, railTop }) {
+    const clothes = material('#ffffff', { vertexColors: true });
+    return stationPassengers(THREE, group, landmark, ground, live, curve, stopU, railTop, clothes);
   },
 
   turbine({ box, cylinder, group, THREE }) {
@@ -785,4 +853,250 @@ function forecourt({ box, group }, charging) {
     box(0.0055, 0.0035, 0.0013, COLORS.white, -0.022, 0.0175, 0.013),
   );
   return { group: g, top: 0.035, rise: true };
+}
+
+/**
+ * The power line from the plant's pylon to the nearest point of the overhead line, with pulses
+ * of light running along it: the power reaching the train. Null without an overhead line.
+ */
+function buildFeeder({ THREE, group }, landmark, { ground, wire }, pylonTop) {
+  if (!wire?.length) return null;
+  const [ax, az] = landmark.at;
+  const base = ground(ax, az);
+  const from = pylonTop.clone();
+  const fromAbs = new THREE.Vector3(ax + from.x, base + from.y, az + from.z);
+  let best = wire[0];
+  for (const p of wire) if (p.distanceToSquared(fromAbs) < best.distanceToSquared(fromAbs)) best = p;
+  const to = new THREE.Vector3(best.x - ax, best.y - base, best.z - az);
+  const points = [];
+  for (let i = 0; i <= 24; i++) {
+    const t = i / 24;
+    const p = from.clone().lerp(to, t);
+    p.y -= Math.sin(t * Math.PI) * 0.012; // the cable sags
+    points.push(p);
+  }
+  const curve = new THREE.CatmullRomCurve3(points);
+  const cable = new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(48)), new THREE.LineBasicMaterial({ color: '#2b2f33' }));
+  cable.userData.moving = true; // a line, not merged with the meshes
+  const pulseMaterial = new THREE.MeshBasicMaterial({ color: '#ffd34d', transparent: true });
+  pulseMaterial.userData.eraMood = true; // in colour even in sepia 1919
+  const pulses = [0, 1, 2].map(() => {
+    const pulse = new THREE.Mesh(new THREE.SphereGeometry(0.0022, 8, 6), pulseMaterial);
+    pulse.userData.moving = true;
+    return pulse;
+  });
+  return {
+    group: group(cable, ...pulses),
+    animate(seconds) {
+      pulses.forEach((pulse, i) => {
+        const t = (seconds * 0.4 + i / pulses.length) % 1;
+        pulse.position.copy(curve.getPointAt(t));
+        pulse.scale.setScalar(t > 0.92 ? 1 + (t - 0.92) * 18 : 1); // flashes into the wire
+      });
+      pulseMaterial.opacity = 0.75 + Math.sin(seconds * 6) * 0.25;
+    },
+  };
+}
+
+// Passengers wait on the platform. When the train stops they walk to its doors and get in; two
+// get off and leave by the stair tower. After it has gone, new passengers come up one by one.
+// They move in platform coordinates (along the track, across from the platform edge), so they
+// stay on the raised platform where it follows the track's curve and slope.
+const SPOTS = [-0.04, -0.017, 0.006, 0.03]; // along the track from the stop
+const DOORS = [-0.014, 0.014];
+const STAIRS = 0.11 * 0.32; // where the stair tower meets the platform (raisedPlatform)
+
+function stationPassengers(THREE, group, landmark, ground, live, curve, stopU, railTop, clothes) {
+  if (!curve || stopU === null || stopU === undefined) return { group: group(), top: 0.03, rise: false, absolute: true };
+  const wait = 0.016 * 0.45;
+  const make = (i) => {
+    const person = makePerson(THREE, landmark.clothes, i * 5 + 1, { material: clothes });
+    person.scale.setScalar(0.001);
+    person.visible = false;
+    return { person, mode: 'gone', a: STAIRS, c: 0.01, target: null, then: null, wait: 1 + i * 1.6, size: 0, grow: 0 };
+  };
+  const waiting = SPOTS.map((_, i) => Object.assign(make(i), { spot: i }));
+  const leaving = [make(7), make(8)];
+  let phase = 'run';
+  let last = null;
+  const walkTo = (p, target, then) => Object.assign(p, { mode: 'walk', target, then });
+  const appear = (p, a, c) => Object.assign(p, { a, c, grow: 1 });
+  const place = (a, c) => platformPlace(curve, stopU, a, c, railTop);
+
+  function update(p, dt, seconds) {
+    if (p.wait > 0) {
+      p.wait -= dt;
+      return;
+    }
+    if (p.mode === 'gone' && p.spot !== undefined && p.respawn !== false) {
+      appear(p, STAIRS, 0.012);
+      walkTo(p, [SPOTS[p.spot], wait], 'stand');
+    }
+    if (p.mode === 'gone') return;
+    let walking = false;
+    const here = place(p.a, p.c);
+    if (p.mode === 'walk') {
+      const da = p.target[0] - p.a;
+      const dc = p.target[1] - p.c;
+      const d = Math.hypot(da, dc);
+      const stepLength = 0.012 * dt;
+      if (d <= stepLength) {
+        p.a = p.target[0];
+        p.c = p.target[1];
+        p.mode = p.then === 'stand' ? 'stand' : 'vanish';
+      } else {
+        p.a += (da / d) * stepLength;
+        p.c += (dc / d) * stepLength;
+        const next = place(p.a + (da / d) * 0.002, p.c + (dc / d) * 0.002);
+        face(p.person, next.x - here.x, next.z - here.z);
+        walking = true;
+      }
+    }
+    if (p.mode === 'stand') {
+      const track = place(p.a, p.c - 0.01);
+      face(p.person, track.x - here.x, track.z - here.z);
+    }
+    if (p.mode === 'vanish') p.grow = -1;
+    p.size = Math.min(1, Math.max(0, p.size + p.grow * dt * 4));
+    if (p.size === 0 && p.grow < 0) {
+      p.mode = 'gone';
+      p.grow = 0;
+    }
+    p.person.visible = p.size > 0.001;
+    p.person.scale.setScalar(Math.max(0.001, p.size));
+    p.person.position.set(here.x, here.y, here.z);
+    pose(p.person, seconds, walking);
+  }
+
+  const animate = (seconds) => {
+    const dt = last === null ? 0 : Math.min(0.1, Math.max(0, seconds - last));
+    last = seconds;
+    const now = live?.phase ?? 'run';
+    if (now === 'dwell' && phase !== 'dwell') {
+      // The train is in: the waiting passengers board, two others get off.
+      waiting.forEach((p, i) => {
+        p.respawn = false;
+        if (p.mode !== 'stand' && p.mode !== 'walk') return;
+        p.wait = 0.3 + i * 0.45;
+        walkTo(p, [DOORS[i % 2], 0.001], 'vanish');
+      });
+      leaving.forEach((p, i) => {
+        p.wait = 0.4 + i * 0.9;
+        appear(p, DOORS[(i + 1) % 2], 0.001);
+        p.size = 0.001;
+        walkTo(p, [STAIRS, 0.012], 'vanish');
+      });
+    }
+    if (now !== 'dwell' && phase === 'dwell') {
+      // Departed: new passengers come up over the next lap.
+      waiting.forEach((p, i) => {
+        p.respawn = true;
+        if (p.mode === 'gone') p.wait = 4 + i * 3.5;
+      });
+    }
+    phase = now;
+    for (const p of waiting) update(p, dt, seconds);
+    for (const p of leaving) update(p, dt, seconds);
+  };
+  animate(0);
+  return { group: group(...waiting.map((p) => p.person), ...leaving.map((p) => p.person)), top: 0.03, rise: false, animate, absolute: true };
+}
+
+// The station's platform. The track beside the station runs on the viaduct, 9 cm up (found when
+// the train first stopped there, 15.12.2026), so the platform is raised to the train on pillars,
+// follows the curve of the track, and a stair tower leads down to the station building.
+export const PLATFORM_SPAN = 0.11; // along the track
+const DECK_EDGE = 0.024; // viaduct deck half width (src/track/track-geometry.js) and a little air
+const PLATFORM_WIDTH = 0.016;
+
+/**
+ * A place beside the track at the stop, in island space: `along` the track from the stop and
+ * `across` from the deck edge outwards (towards the station). Returns { x, y, z, angle } with y
+ * at the platform's top and angle the track's heading (rotation about y).
+ */
+export function platformPlace(curve, stopU, along, across, railTop = RAIL_TOP) {
+  const u = (((stopU + along / curve.length) % 1) + 1) % 1;
+  const p = curve.pointAt(u);
+  const q = curve.pointAt((u + 0.001) % 1);
+  let tx = q[0] - p[0];
+  let tz = q[2] - p[2];
+  const tl = Math.hypot(tx, tz) || 1;
+  tx /= tl;
+  tz /= tl;
+  let nx = -tz;
+  let nz = tx;
+  if (nx * (STATION_AT[0] - p[0]) + nz * (STATION_AT[1] - p[2]) < 0) {
+    nx = -nx;
+    nz = -nz;
+  }
+  const off = DECK_EDGE + across;
+  // The platform's top a little above the rails, level with the train's floor.
+  return { x: p[0] + nx * off, y: p[1] + railTop + 0.0015, z: p[2] + nz * off, angle: Math.atan2(-tz, tx) };
+}
+
+function raisedPlatform({ box, cylinder, group }, landmark, { ground, curve, stopU, railTop }, modern) {
+  const placeAt = (a, c) => platformPlace(curve, stopU, a, c, railTop);
+  if (!curve || stopU === undefined || stopU === null) return null;
+  const [ax, az] = landmark.at;
+  const base = ground(ax, az);
+  const parts = [];
+  const segments = 20; // short pieces, so the deck follows the curve without gaps
+  const step = PLATFORM_SPAN / segments;
+  const deckColor = modern ? COLORS.concrete : COLORS.wood;
+  let top = 0;
+  // One level roof over the whole platform (the deck below follows the track's slope).
+  let roofY = 0;
+  for (let i = 0; i < segments; i++) roofY = Math.max(roofY, placeAt((i + 0.5 - segments / 2) * step, 0).y);
+  roofY += 0.021 - base;
+  for (let i = 0; i < segments; i++) {
+    const along = (i + 0.5 - segments / 2) * step;
+    const mid = placeAt(along, PLATFORM_WIDTH / 2);
+    top = Math.max(top, mid.y - base);
+    const deck = box(step * 1.25, 0.004, PLATFORM_WIDTH, deckColor, mid.x - ax, mid.y - base - 0.004, mid.z - az);
+    deck.rotation.y = mid.angle;
+    parts.push(deck);
+    const edge = box(step * 1.25, 0.0012, 0.0022, modern ? COLORS.white : COLORS.plaster, 0, 0, 0);
+    const lip = placeAt(along, 0.0011);
+    edge.position.set(lip.x - ax, lip.y - base - 0.0005, lip.z - az);
+    edge.rotation.y = mid.angle;
+    parts.push(edge); // the platform edge line
+    if (i % 5 === 2) {
+      // Pillars from the ground up to the deck, at its outer edge.
+      const foot = placeAt(along, PLATFORM_WIDTH * 0.8);
+      const groundY = ground(foot.x, foot.z);
+      const h = foot.y - 0.004 - groundY;
+      parts.push(cylinder(0.0022, 0.0028, h, COLORS.stone, foot.x - ax, groundY - base, foot.z - az, 6));
+    }
+    if (modern && i % 4 === 1) {
+      const post = placeAt(along, PLATFORM_WIDTH * 0.85);
+      parts.push(box(0.0016, roofY - (post.y - base), 0.0016, COLORS.steel, post.x - ax, post.y - base, post.z - az));
+    }
+    // Canopy (modern) or a railing (old) along the outer edge.
+    if (modern) {
+      const roofAt = placeAt(along, PLATFORM_WIDTH * 0.55);
+      const canopy = box(step * 1.3, 0.0022, PLATFORM_WIDTH * 1.15, COLORS.white, roofAt.x - ax, roofY, roofAt.z - az);
+      canopy.rotation.y = mid.angle;
+      parts.push(canopy);
+    } else {
+      const rail = placeAt(along, PLATFORM_WIDTH - 0.001);
+      const bar = box(step * 1.25, 0.001, 0.001, COLORS.woodDark, rail.x - ax, rail.y - base + 0.006, rail.z - az);
+      bar.rotation.y = mid.angle;
+      parts.push(bar);
+    }
+  }
+  // Stair tower beside the building, up to the platform's outer edge, with a short bridge.
+  const end = placeAt(STAIRS, PLATFORM_WIDTH + 0.009);
+  const towerH = end.y - ground(end.x, end.z);
+  const tower = box(0.016, towerH + 0.006, 0.014, modern ? '#c9ccd1' : COLORS.stone, end.x - ax, ground(end.x, end.z) - base, end.z - az);
+  tower.rotation.y = end.angle;
+  parts.push(tower);
+  for (let k = 0; k < 3; k++) {
+    const w = box(0.006, 0.008, 0.001, COLORS.window, 0, 0, 0);
+    w.position.set(end.x - ax, ground(end.x, end.z) - base + 0.015 + k * 0.022, end.z - az);
+    w.rotation.y = end.angle;
+    w.translateZ(0.0072);
+    parts.push(w);
+  }
+  if (modern) parts.push(box(0.017, 0.0024, 0.015, COLORS.red, end.x - ax, end.y - base + 0.006, end.z - az));
+  return { parts, top: top + 0.035 };
 }

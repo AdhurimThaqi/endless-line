@@ -788,6 +788,80 @@ body.is-xr {
   color: var(--text-muted);
 }
 
+/* Weather (15.12.2026): the button shows the current weather; it opens a small menu above. */
+.weather-btn .weather-icon {
+  display: none;
+}
+
+.weather-btn[data-weather='clear'] [data-weather-icon='clear'],
+.weather-btn[data-weather='rain'] [data-weather-icon='rain'],
+.weather-btn[data-weather='snow'] [data-weather-icon='snow'],
+.weather-btn[data-weather='fog'] [data-weather-icon='fog'] {
+  display: block;
+}
+
+.weather-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 18px);
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 16px;
+  background: var(--surface-color);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+  animation: weather-menu-in 0.18s ease-out both;
+}
+
+.weather-menu[hidden] {
+  display: none;
+}
+
+.weather-option {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  min-width: 58px;
+  min-height: var(--tap-size);
+  padding: 7px 6px 6px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.weather-option svg {
+  width: 22px;
+  height: 22px;
+}
+
+.weather-option[aria-checked='true'] {
+  background: rgb(255 255 255 / 0.1);
+  color: var(--text-color);
+}
+
+.weather-option[aria-checked='true'] svg {
+  color: var(--accent-color);
+}
+
+.weather-option:focus-visible {
+  outline: 3px solid var(--accent-color);
+  outline-offset: -3px;
+}
+
+@keyframes weather-menu-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .weather-menu { animation: none; }
+}
+
 .sound-btn:focus-visible {
   outline: 3px solid var(--accent-color);
   outline-offset: 3px;

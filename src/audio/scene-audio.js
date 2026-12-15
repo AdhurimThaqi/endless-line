@@ -2,11 +2,16 @@
 // village cars are, relative to the camera, and lets src/audio/sound.js play what they make.
 // All in island space (the scenery model's own units), so the same numbers work in the 3D view
 // and in AR, where the scene is thousands of times larger.
-import { createApproachTrigger, createPassTrigger, placeInMix } from './triggers.js';
+import { STATION_AT } from '../scenery/landmarks.js';
+import { createApproachTrigger, placeInMix } from './triggers.js';
 
-// Where the 1902 train whistles: passing the old station (src/scenery/landmarks.js).
-export const WHISTLE_AT = [0.25, 0.222];
-const WHISTLE_RADIUS = 0.08; // the track passes about 0.05 from it
+// Where the 1902 train whistles: leaving the old station, where it now stops (15.12.2026).
+export const WHISTLE_AT = STATION_AT;
+// Wheel beats, by distance along the track (ticket units), so they speed up and slow down with
+// the train: a steam exhaust beat, and a bogie over a rail joint.
+export const CHUFF_STEP = 0.016;
+export const CLACK_STEP = 0.07;
+const PASS_FREE_BEFORE_STOP = 0.55; // ticket units: about 7 s before the stop
 const HALF_WIDTH = 0.4; // the track's half width on the island, for left/right
 const SAMPLES = 32; // points along the track, for its nearest and farthest this frame
 const FIRST_ROAD_ERA = 2; // the road and its cars arrive in 1964
@@ -18,7 +23,8 @@ const FIRST_ROAD_ERA = 2; // the road and its cars arrive in 1964
  */
 export function createSceneAudio({ sound, getScene, era, isQuiet }) {
   const approach = createApproachTrigger();
-  const whistle = createPassTrigger({ radius: WHISTLE_RADIUS, every: 2 });
+  let wired = null; // the train entity whose station events we listen to
+  let beat = { s: null, chuff: 0, clack: 0, n: 0 };
   const cars = new WeakMap(); // vehicle → its own approach trigger
   let lastEra = null;
   let raf = 0;
@@ -40,23 +46,30 @@ export function createSceneAudio({ sound, getScene, era, isQuiet }) {
       if (lastEra !== null) sound.stopEffects();
       lastEra = index;
       approach.reset();
-      whistle.reset();
+      beat = { s: null, chuff: 0, clack: 0, n: 0 };
     }
+    if (wired !== trainEl) listenToStation(trainEl);
 
     const shown = isShown(trainEl.object3D);
     if (shown) sound.intro(); // once per visit, as the railway first appears
     const quiet = isQuiet() || train.pace < 0.5;
+    const speed = train.speedShare ?? 1;
     if (shown && !quiet) {
       const at = frame.train;
-      if (index === 0) {
-        const distance = Math.hypot(at.x - WHISTLE_AT[0], at.z - WHISTLE_AT[1]);
-        if (whistle.update(distance)) sound.whistle(followTrain(index));
-      } else if (approach.update(frame.mix(at).near)) {
-        sound.pass(followTrain(index), index);
-      }
+      const where = frame.mix(at);
+      sound.rolling(where, speed);
+      wheelBeats(train, index, where, speed);
+      // The recorded pass-by only at full speed: braking into the station has its own recording.
+      const cruising = train.station?.phase === 'run' && !train.station?.braking && speed > 0.9 && !nearStop(train);
+      if (approach.update(where.near) && cruising) sound.pass(followTrain(index), index); // 1902: a steam train
       if (index >= FIRST_ROAD_ERA) listenToCars(scene);
-    } else if (!shown) {
-      approach.reset();
+      // The platform crowd: louder while the train stands and people board.
+      const busy = train.station?.phase === 'dwell' ? 1 : 0.45;
+      sound.crowd(frame.mix(stationPoint()), busy);
+    } else {
+      sound.rolling(null, 0);
+      sound.crowd(null, 0);
+      if (!shown) approach.reset();
     }
     sound.frame(train.pace);
   }
@@ -93,6 +106,86 @@ export function createSceneAudio({ sound, getScene, era, isQuiet }) {
         return this.mix(island.worldToLocal(object.getWorldPosition(new THREE.Vector3())));
       },
     };
+  }
+
+  /** The last stretch before the station: the arrival recording plays there, not a pass-by. */
+  function nearStop(train) {
+    const curve = train.curve();
+    if (train.stopAt === null || train.stopAt === undefined || !curve) return false;
+    const ahead = (((train.stopAt * curve.length - train.s) % curve.length) + curve.length) % curve.length;
+    return ahead < PASS_FREE_BEFORE_STOP;
+  }
+
+  /** Steam beats (1902) or rail-joint clacks (later), counted along the distance travelled. */
+  function wheelBeats(train, index, where, speed) {
+    if (beat.s === null) beat.s = train.s;
+    const moved = train.s - beat.s;
+    beat.s = train.s;
+    if (!(moved > 0)) return;
+    if (index === 0) {
+      beat.chuff += moved;
+      if (beat.chuff >= CHUFF_STEP) {
+        beat.chuff %= CHUFF_STEP;
+        sound.chuff(where, beat.n++ % 4 === 0);
+      }
+    } else {
+      beat.clack += moved;
+      if (beat.clack >= CLACK_STEP) {
+        beat.clack %= CLACK_STEP;
+        sound.clack(where, speed);
+      }
+    }
+  }
+
+  /** The station stop: braking, standing, leaving. Every sound comes from the train or the station. */
+  function stationPoint() {
+    return new window.AFRAME.THREE.Vector3(STATION_AT[0], 0, STATION_AT[1]);
+  }
+
+  function listenToStation(trainEl) {
+    wired = trainEl;
+    const station = () => (frame ? frame.mix(stationPoint()) : null);
+    // A sound that stays at the station (its pan follows the view), until it is hidden.
+    const atStation = () => (frame && isShown(trainEl.object3D) && !isQuiet() ? frame.mix(stationPoint()) : null);
+    const active = () => !isQuiet() && isShown(trainEl.object3D);
+    trainEl.addEventListener('train-braking', () => {
+      sound.stopSound('pass', 0.8); // the station recording takes over
+      sound.stopSound('steamPass', 0.8);
+      if (!active()) return;
+      const index = era();
+      if (index > 0) sound.arrive(followTrain(index));
+      // 1964 on: the gong, then the arrival announcement while the train pulls in.
+      if (index >= 2) {
+        sound.signal('gong', station());
+        setTimeout(() => active() && era() === index && sound.station('announceArrive', atStation), 1600);
+      }
+    });
+    trainEl.addEventListener('train-stopped', () => {
+      if (!active()) return;
+      const index = era();
+      if (index === 0) {
+        sound.hiss(frame?.mix(frame.train));
+        sound.signal('bell', station());
+      }
+      // 1992 on: "please board", after the arrival announcement, before the doors close.
+      if (index >= 3) setTimeout(() => active() && era() === index && sound.station('announceDepart', atStation), 4600);
+    });
+    trainEl.addEventListener('train-closing', () => {
+      if (!active()) return;
+      if (era() >= 3) {
+        sound.signal('doors', station());
+        return;
+      }
+      // Earlier: the conductor calls "Einsteigen!" and blows the whistle.
+      sound.station('conductor', atStation);
+      setTimeout(() => active() && sound.signal('whistle', station()), 1100);
+    });
+    trainEl.addEventListener('train-departing', () => {
+      sound.stopSound('arrive', 1.2); // its tail gives way to the departure
+      if (!active()) return;
+      if (era() === 0) sound.whistle(followTrain(0));
+      else sound.depart(followTrain(era()));
+    });
   }
 
   /** The sound keeps following the train it started with, until its era is left or it is hidden. */

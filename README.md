@@ -14,12 +14,12 @@ The GitLab Pages copy (https://im-tech-unfolded-559919.pages.switch.ch/) only op
 
 ---
 
-## Status at a glance (13.12.2026)
+## Status at a glance (15.12.2026)
 
 | | |
 |---|---|
-| **Working now** | Tracking of the illustrated ticket, ∞ track on a modelled island that grows with the era (a landmark per era, with a pin to tap for a fact), timeline through 5 eras (one train each, 1902 black and white → colour), info card with checked train facts, inspect mode (train flies onto a turntable and drives there), scan guide, pinch to zoom and tap to focus in AR |
-| **In progress** | Phone tests of the new ticket and the landmarks (device-testing.md) |
+| **Working now** | Tracking of the illustrated ticket, ∞ track on a modelled island that grows with the era (a landmark per era, with a pin to tap for a fact), cows, church and mountains as on the ticket, a build-up on first sight, a station stop with passengers who board, villagers walking about, weather (clear, rain, snow, fog), sound that follows the movement in the scene, timeline through 5 eras (one train each, 1902 black and white → colour), info card with checked train facts, inspect mode, scan guide, tap to focus in AR |
+| **In progress** | Phone tests of the station stop, weather and sound (device-testing.md) |
 | **Next up** | Feature freeze 15.12.2026, backup video, presentation on 16.12.2026 |
 | **Tracking library** | MindAR – final decision on 10.11.2026 (8th Wall was tested and dropped) |
 
@@ -33,7 +33,7 @@ The features F1–F6 come from the [project proposal](Documentation/WebXR_Projec
 | **F2** Start, errors, fallback | "Start AR" button, camera/offline error messages, "View in 3D" without a ticket | 04.11.2026 | ✅ Done 04.11.2026 |
 | **F3** Tracking & endless loop | Ticket is recognised, ∞ track appears, train loops endlessly | 18.11.2026 | ✅ Illustrated ticket since 13.12.2026 (measured: tracks when tilted, leaning in and in dim light); phone test of the print still open |
 | **F4** Timeline | Slider through 5 eras: train, colour mood and year change | 25.11.2026 | ✅ Done 17.11.2026 (coupled train added the same day) |
-| **F5** Sound | Era sounds with crossfade, mute button | 02.12.2026 | ❌ Dropped 08.12.2026: the synthesised sound sounded artificial |
+| **F5** Sound | Era sounds with crossfade, mute button | 02.12.2026 | ✅ Back 14.12.2026 with recorded clips, every sound triggered by movement in the scene; 15.12.2026: station stop, wheel beats, weather (the synthesised sound was dropped on 08.12.2026 for sounding artificial) |
 | **F6** Train info & polish | Tap the train for an info card, "Ride again", QR code on the ticket | 02.12.2026 | ✅ Info card with checked facts, "Ride again", inspect mode, QR code on the A4 page, landmark pins (13.12.2026) |
 
 Legend: ✅ done · 🟡 in progress · ⏳ not started
@@ -77,6 +77,8 @@ Legend: ✅ done · 🟡 in progress · ⏳ not started
 | 08.12.2026 | **Close-ups and tracking:** pinch to zoom in AR (zooms the camera instead of leaning in, which blurred the picture); continuous focus; the camera restarts after switching apps; tap to focus; a scan guide that shows what to point at; the target is now lost when too few of its points match; two test targets (`?target=test`, `?target=random`); the timeline appears only once the ticket is found (UX stages Scan → Travel in time) and invites the first drag; steadier tracking when zoomed in; sound dropped |
 | 09.12.2026 | **Public site on GitHub Pages:** https://adhurimthaqi.github.io/endless-line/ (repository [AdhurimThaqi/endless-line](https://github.com/AdhurimThaqi/endless-line)) |
 | 13.12.2026 | **New ticket and a valley that grows:** illustrated ticket as the only AR target; verified train facts; each era visibly changes the valley (station, water tower, hay meadow and rowing boat; hydropower plant; a road with cars between two tunnels, street lamps and a petrol station; apartment blocks, a modern station, a bus and a sailing boat; wind turbines, solar roofs, a playground, and the petrol station turned charging station), with a pin to tap for a short fact; info card says "Top speed in service" |
+| 14.12.2026 | **Sound and the ticket scene:** recorded sound (ambience, station, whistle, passing trains and cars, mute button); cows, the church and snowy mountains as on the ticket; the island builds itself up on first sight; tunnels the cars drive into; PDF documentation |
+| 15.12.2026 | **A living valley:** the train stops at the station (a raised platform at the viaduct) every lap except the 1919 freight train; passengers board and get off; villagers walk by the lake, a farmer by the pasture, people and children in town; weather menu with rain (lightning and thunder), snow that settles on roofs and fields, and fog; the 1919 power plant shows water running down its pipe, a turbine wheel and power pulses into the overhead line; more train sound: steam chuffs and rail-joint clacks synced to the wheels, rolling rumble, braking and pulling out recorded at a real station, station gong, door beeps, conductor's whistle |
 
 ### What comes next
 
@@ -151,6 +153,7 @@ Every push to `main` runs the pipeline in [`.gitlab-ci.yml`](.gitlab-ci.yml) (se
 - [Vite](https://vite.dev/) – dev server and build
 - Vitest and Playwright – tests
 - Blender – train models (GLB)
+- Sounds from [Pixabay](https://pixabay.com/) (free to use): countryside ambience by alex_jauk; electric train passing and train entering and leaving a station by freesound_community; train whistle by soundsgoodmusic; car pass by universfield. steam train by scottishperson; crowd, station chime and announcement header by freesound_community. Station announcements and the conductor's call: voices made with [ElevenLabs](https://elevenlabs.io/). Rain, wind, thunder and wheel beats are synthesised in the browser (`src/audio/synth.js`)
 - [Source Serif 4](https://github.com/adobe-fonts/source-serif) (years, headings) and [Source Sans 3](https://github.com/adobe-fonts/source-sans) (text) – self-hosted in `src/assets/fonts/`, SIL Open Font License
 
 ## How the trains are loaded
@@ -209,7 +212,8 @@ tests/
 - Phone tests (device-testing.md) of the printed illustrated ticket: distance, angles, light, leaning in, and that the old ticket is no longer recognised; the tracking guard share (`?keepShare=0.2` to compare).
 - Phone tests of the landmarks: each era, the pins following their landmarks while moving and zoomed, tapping the train next to a pin, frame rate in 2019.
 - Share preview image (`og:image`) – can now use the public URL.
-- F4: phone test of the timeline; era light colours in `content.js` are first guesses. The fog tint from the design spec was left out because fog behaves unpredictably at AR scale.
+- F4: phone test of the timeline; era light colours in `content.js` are first guesses.
+- Phone tests of the new parts: the station stop and its sounds, weather in AR (snow particle size, fog at AR scale), frame rate with people and weather.
 
 # While testing what i should look for:
 - how big the island looks on the ticket;

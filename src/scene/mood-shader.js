@@ -6,6 +6,26 @@
 
 export const SATURATION_UNIFORM = 'eraSaturation';
 export const TONE_UNIFORM = 'eraTone';
+// Weather (15.12.2026), on lit materials only (they have a surface normal and a view position):
+// snow settles on surfaces facing up, rain darkens everything a little (wet), fog fades what is
+// far from the camera towards a pale grey. All 0 in clear weather.
+export const WEATHER_UNIFORMS = ['weatherSnow', 'weatherWet', 'weatherFog', 'weatherUp', 'weatherFogRange', 'weatherFogColor'];
+const WEATHER_DECLARATIONS = `uniform float weatherSnow;
+uniform float weatherWet;
+uniform float weatherFog;
+uniform vec3 weatherUp;
+uniform vec2 weatherFogRange;
+uniform vec3 weatherFogColor;
+`;
+const WEATHER_CODE = `
+  {
+    float weatherFacing = dot(normalize(normal), weatherUp);
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.93, 0.95, 0.98), weatherSnow * 0.88 * smoothstep(0.3, 0.7, weatherFacing));
+    gl_FragColor.rgb *= 1.0 - weatherWet * 0.2;
+    float weatherDepth = smoothstep(weatherFogRange.x, weatherFogRange.y, length(vViewPosition));
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, weatherFogColor, weatherFog * (0.18 + 0.62 * weatherDepth));
+  }`;
+const isLit = (source) => source.includes('#include <normal_fragment_begin>') && source.includes('vViewPosition');
 
 // Runs after three.js has finished the pixel colour (incl. sRGB output), so it is what you see.
 const HOOK = '#include <dithering_fragment>';
@@ -24,7 +44,10 @@ const MOOD_CODE = `
  */
 export function injectMood(fragmentShader) {
   if (!fragmentShader.includes(HOOK) || fragmentShader.includes(SATURATION_UNIFORM)) return fragmentShader;
-  return `uniform float ${SATURATION_UNIFORM};\nuniform float ${TONE_UNIFORM};\n${fragmentShader.replace(HOOK, `${HOOK}${MOOD_CODE}`)}`;
+  const lit = isLit(fragmentShader);
+  const code = (lit ? WEATHER_CODE : '') + MOOD_CODE; // weather first: old eras show snow in sepia too
+  const declarations = `uniform float ${SATURATION_UNIFORM};\nuniform float ${TONE_UNIFORM};\n${lit ? WEATHER_DECLARATIONS : ''}`;
+  return `${declarations}${fragmentShader.replace(HOOK, `${HOOK}${code}`)}`;
 }
 
 /**
@@ -40,6 +63,7 @@ export function patchMaterial(material, uniforms) {
     previous?.call(material, shader, renderer);
     shader.uniforms[SATURATION_UNIFORM] = uniforms.saturation;
     shader.uniforms[TONE_UNIFORM] = uniforms.tone;
+    for (const name of WEATHER_UNIFORMS) if (uniforms[name]) shader.uniforms[name] = uniforms[name];
     shader.fragmentShader = injectMood(shader.fragmentShader);
   };
   // Separate program from unpatched copies of the same material type.

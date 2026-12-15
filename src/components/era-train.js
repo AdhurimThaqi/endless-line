@@ -28,6 +28,18 @@ const IN_MS = 330;
 const STEAM = 0; // era with smoke
 
 const PACE_S = 0.6; // seconds to brake to a stop or get back to speed
+// The station stop (setStop): brakes evenly over BRAKE ticket units, waits, pulls away the same.
+// dwellMs: long enough for the arrival and boarding announcements (15.12.2026); closeMs before
+// leaving, the doors close (door chime or the conductor's call).
+export const STOP = { brake: 0.09, dwellMs: 10500, closeMs: 1200, crawl: 0.05 };
+
+/**
+ * Speed share near a stop: an even brake (v² falls in step with the distance left) and the same
+ * on pulling away; never quite 0, so the train always reaches the stop.
+ */
+export function stopFactor(distance, brake = STOP.brake, crawl = STOP.crawl) {
+  return Math.min(1, Math.max(crawl, Math.sqrt(Math.max(0, distance) / brake)));
+}
 const easeInOut = (t) => t * t * (3 - 2 * t);
 
 export function registerEraTrain(AFRAME) {
@@ -63,6 +75,9 @@ export function registerEraTrain(AFRAME) {
       this.u = this.data.start; // the same as a share of the loop
       this.pace = 1; // 0 = standing; eases towards 1 or 0 (see setPaused)
       this.paused = false;
+      this.stopAt = null; // share of the loop where it stops (the station), or null
+      this.station = { phase: 'run', t: 0, left: 0 }; // run → dwell → leave → run
+      this.speedShare = 1;
       this.wheels = [];
       this.matrix = new THREE.Matrix4();
       this.basis = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
@@ -107,6 +122,54 @@ export function registerEraTrain(AFRAME) {
      * Build-up (src/components/track-scenery.js buildUp): the train is gone until `afterMs`, then
      * pops onto the rails where it stands and pulls away.
      */
+    /** Stops at u (share of the loop) every lap: the station. null: no stop. */
+    setStop(u) {
+      this.stopAt = u;
+      this.station = { phase: 'run', t: 0, left: 0 };
+    },
+
+    /** How far it may move this frame near the station; also steps run → dwell → leave → run. */
+    stationStep(wanted, ms, length) {
+      const st = this.station;
+      if (this.stopAt === null || this.arrival) return wanted;
+      if (st.phase === 'dwell') {
+        if (!this.paused) st.t += ms;
+        if (!st.closing && st.t >= STOP.dwellMs - STOP.closeMs) {
+          st.closing = true;
+          this.el.emit('train-closing'); // doors close, the conductor whistles
+        }
+        if (st.t >= STOP.dwellMs) {
+          st.phase = 'leave';
+          st.left = 0;
+          this.el.emit('train-departing');
+        }
+        return 0;
+      }
+      if (st.phase === 'leave') {
+        const step = wanted * stopFactor(st.left);
+        st.left += step;
+        if (st.left >= STOP.brake) st.phase = 'run';
+        return step;
+      }
+      const stopS = this.stopAt * length;
+      const ahead = (((stopS - this.s) % length) + length) % length;
+      if (ahead > STOP.brake) return wanted;
+      if (!st.braking) {
+        st.braking = true;
+        this.el.emit('train-braking');
+      }
+      const step = wanted * stopFactor(ahead);
+      if (step >= ahead || ahead < 0.0005) {
+        st.phase = 'dwell';
+        st.braking = false;
+        st.closing = false;
+        st.t = 0;
+        this.el.emit('train-stopped');
+        return ahead;
+      }
+      return step;
+    },
+
     arrive(afterMs) {
       this.arrival = { wait: afterMs, t: 0 };
       this.pace = 0;
@@ -290,7 +353,9 @@ export function registerEraTrain(AFRAME) {
       this.tickArrival(dt * 1000);
       if (this.s === null) this.s = this.data.start * curve.length;
       this.pace = Math.min(1, Math.max(0, this.pace + (this.paused ? -dt : dt) / PACE_S));
-      const moved = this.data.speed * dt * easeInOut(this.pace);
+      const full = this.data.speed * dt;
+      const moved = this.stationStep(full * easeInOut(this.pace), dt * 1000, curve.length);
+      this.speedShare = full > 0 ? moved / full : 0; // 0 standing … 1 full speed (for the sound)
       this.s += moved;
       this.u = (this.s / curve.length) % 1;
 

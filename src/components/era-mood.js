@@ -20,7 +20,17 @@ export function registerEraMood(AFRAME) {
     },
 
     init() {
-      this.uniforms = { saturation: { value: this.data.saturation }, tone: { value: this.data.tone } };
+      this.uniforms = {
+        saturation: { value: this.data.saturation },
+        tone: { value: this.data.tone },
+        // Set by the weather component (src/components/weather.js); clear weather: all off.
+        weatherSnow: { value: 0 },
+        weatherWet: { value: 0 },
+        weatherFog: { value: 0 },
+        weatherUp: { value: new THREE.Vector3(0, 1, 0) },
+        weatherFogRange: { value: new THREE.Vector2(1, 2) },
+        weatherFogColor: { value: new THREE.Color('#c9ced6') },
+      };
       this.lightColor = new THREE.Color(this.data.light);
       this.from = null;
       this.patchAll = this.patchAll.bind(this);

@@ -9,6 +9,11 @@
 // - 1919–2019: an electric train passing as the locomotive comes towards the viewer; its volume
 //   and pan follow the train while it plays;
 // - a car passing as a car on the village road comes near; quieter than the train.
+// - (15.12.2026) the station stop: the train brakes, stands and pulls away to a recording of a
+//   train entering and leaving a station; the gong, door beeps or a conductor's whistle;
+//   1902: the steam engine's chuffs, synced to its wheels, a hiss when it stands, the whistle
+//   as it leaves; later trains: the rumble of the wheels and the clack of rail joints;
+// - weather: rain, wind under snow and fog, distant thunder (src/audio/synth.js).
 // Only one loud sound at a time (station, whistle, train); a car under a loud sound is ducked.
 // Sources (Pixabay, free to use): README "Sound". Cut and normalised with ffmpeg.
 import ambienceUrl from '../assets/sounds/ambience.mp3?url';
@@ -16,13 +21,68 @@ import stationUrl from '../assets/sounds/station-intro.mp3?url';
 import passUrl from '../assets/sounds/train-pass.mp3?url';
 import whistleUrl from '../assets/sounds/whistle.mp3?url';
 import carUrl from '../assets/sounds/car.mp3?url';
+import arriveUrl from '../assets/sounds/station-arrive.mp3?url';
+import departUrl from '../assets/sounds/station-depart.mp3?url';
+import announceArriveUrl from '../assets/sounds/announce-arrive.mp3?url';
+import announceDepartUrl from '../assets/sounds/announce-depart.mp3?url';
+import conductorUrl from '../assets/sounds/conductor-call.mp3?url';
+import gongUrl from '../assets/sounds/station-gong.mp3?url';
+import doorsUrl from '../assets/sounds/door-chime.mp3?url';
+import steamPassUrl from '../assets/sounds/steam-pass.mp3?url';
+import crowdUrl from '../assets/sounds/crowd.mp3?url';
+import * as synth from './synth.js';
 
-export const SOUND_URLS = { ambience: ambienceUrl, station: stationUrl, pass: passUrl, whistle: whistleUrl, car: carUrl };
+export const SOUND_URLS = {
+  ambience: ambienceUrl,
+  station: stationUrl,
+  pass: passUrl,
+  whistle: whistleUrl,
+  car: carUrl,
+  arrive: arriveUrl,
+  depart: departUrl,
+  // 15.12.2026: station voices (made with ElevenLabs) and recorded station sounds.
+  announceArrive: announceArriveUrl,
+  announceDepart: announceDepartUrl,
+  conductor: conductorUrl,
+  gong: gongUrl,
+  doors: doorsUrl,
+  steamPass: steamPassUrl,
+  crowd: crowdUrl,
+};
+
+/** Weather sound: rain and wind levels, and how much the birds of the ambience are kept. */
+export const WEATHER_MIX = {
+  clear: { rain: 0, wind: 0, birds: 1 },
+  rain: { rain: 0.22, wind: 0.05, birds: 0.3 },
+  snow: { rain: 0, wind: 0.16, birds: 0.45 },
+  fog: { rain: 0, wind: 0.07, birds: 0.65 },
+};
 
 const MUTE_KEY = 'endless-line:muted';
 // Levels (the files are normalised to about the same loudness).
-export const LEVEL = { ambience: 0.12, station: 0.45, pass: 0.5, whistle: 0.5, car: 0.2 };
-const LOUD = new Set(['station', 'pass', 'whistle']);
+export const LEVEL = {
+  ambience: 0.12,
+  station: 0.45,
+  pass: 0.5,
+  whistle: 0.5,
+  car: 0.2,
+  arrive: 0.42,
+  depart: 0.42,
+  rumble: 0.22, // the train rolling, at full speed and nearest
+  chuff: 0.2,
+  clack: 0.12,
+  signal: 0.16, // gong, hand bell, door beeps, conductor's whistle
+  thunder: 0.35,
+  announceArrive: 0.5,
+  announceDepart: 0.5,
+  conductor: 0.4,
+  gong: 0.3,
+  doors: 0.25,
+  steamPass: 0.5,
+  crowd: 0.14, // on the platform, while people wait or board
+};
+const LOUD = new Set(['station', 'pass', 'whistle', 'arrive', 'depart', 'steamPass']);
+const VOICES = new Set(['announceArrive', 'announceDepart', 'conductor']);
 const FADE_S = 0.5;
 
 /** Playback rate of the passing train per era: the Krokodil (1919) deeper and slower. */
@@ -52,6 +112,9 @@ export function createSound({
   let buffers = null; // name → AudioBuffer, once decoded
   let ambience = null;
   let introPlayed = false;
+  let noise = null; // synthesised noise buffers (synth.makeNoise)
+  let beds = null; // { rain, wind, rumble }: looping beds, faded by setWeather / train
+  let weather = 'clear';
   const voices = new Set(); // one-shots still playing
   const listeners = new Set();
 
@@ -73,6 +136,61 @@ export function createSound({
     );
     buffers = Object.fromEntries(entries);
     if (present) startAmbience();
+    startCrowd();
+  }
+
+  /** The platform crowd: a quiet loop whose level and pan follow the station (sound.crowd). */
+  function startCrowd() {
+    if (!beds || beds.crowd || !buffers?.crowd) return;
+    const source = ctx.createBufferSource();
+    source.buffer = buffers.crowd;
+    source.loop = true;
+    source.loopStart = 0.05;
+    source.loopEnd = buffers.crowd.duration - 0.05;
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    const pan = ctx.createStereoPanner();
+    source.connect(gain).connect(pan).connect(master);
+    source.start(0, Math.random() * 10);
+    beds.crowd = { source, gain, pan };
+  }
+
+  function startBeds() {
+    if (beds || !ctx) return;
+    noise = synth.makeNoise(ctx);
+    const rumblePan = ctx.createStereoPanner();
+    rumblePan.connect(master);
+    beds = {
+      rain: synth.rainBed(ctx, master, noise),
+      wind: synth.windBed(ctx, master, noise),
+      rumble: { ...synth.rumbleBed(ctx, rumblePan, noise), pan: rumblePan },
+    };
+    applyWeather(0.1);
+    startCrowd();
+  }
+
+  function applyWeather(seconds = 2) {
+    if (!beds) return;
+    const mix = WEATHER_MIX[weather] ?? WEATHER_MIX.clear;
+    ramp(beds.rain.gain.gain, mix.rain, seconds);
+    ramp(beds.wind.gain.gain, mix.wind, seconds);
+    if (ambience) ramp(ambience.gain.gain, LEVEL.ambience * mix.birds, seconds);
+  }
+
+  /** A synthesised one-shot at a place in the mix: synth function(ctx, out, noise, ...args). */
+  function blip(make, level, where, ...args) {
+    if (!ctx || !noise || !audible()) return false;
+    const g = ctx.createGain();
+    g.gain.value = level * (where?.gain ?? 1);
+    const p = ctx.createStereoPanner();
+    p.pan.value = where?.pan ?? 0;
+    g.connect(p).connect(master);
+    make(ctx, g, noise, ...args);
+    setTimeout(() => {
+      g.disconnect();
+      p.disconnect();
+    }, 6000);
+    return true;
   }
 
   function startAmbience() {
@@ -86,7 +204,7 @@ export function createSound({
     gain.gain.value = 0;
     source.connect(gain).connect(master);
     source.start(0, 0.05);
-    ramp(gain.gain, LEVEL.ambience, 2.5);
+    ramp(gain.gain, LEVEL.ambience * (WEATHER_MIX[weather] ?? WEATHER_MIX.clear).birds, 2.5);
     ambience = { source, gain };
   }
 
@@ -117,7 +235,13 @@ export function createSound({
     return true;
   }
 
-  const duck = (voice) => (voice.name === 'car' && loudPlaying() ? 0.5 : 1);
+  const voicePlaying = () => [...voices].some((v) => VOICES.has(v.name));
+  // Cars give way to the trains; the trains' recordings give way to an announcement.
+  const duck = (voice) => {
+    if (voice.name === 'car' && loudPlaying()) return 0.5;
+    if (LOUD.has(voice.name) && voicePlaying()) return 0.55;
+    return 1;
+  };
 
   function stop(voice, seconds = FADE_S) {
     ramp(voice.gain.gain, 0, seconds);
@@ -157,7 +281,56 @@ export function createSound({
         });
       }
       ctx.resume();
+      startBeds();
       updateMaster(FADE_S);
+    },
+    /** 'clear', 'rain', 'snow' or 'fog': the weather's sound fades in over two seconds. */
+    setWeather(mode) {
+      weather = WEATHER_MIX[mode] ? mode : 'clear';
+      applyWeather();
+    },
+    get weather() {
+      return weather;
+    },
+    /**
+     * Every frame: the train's rolling sound. `where` { gain, pan } from its place, `speed` its
+     * share of full speed (0 standing); null: no train to hear.
+     */
+    rolling(where, speed) {
+      if (!beds) return;
+      const level = where ? LEVEL.rumble * where.gain * where.gain * Math.min(1, speed) * (loudPlaying() ? 0.45 : 1) : 0;
+      beds.rumble.gain.gain.setTargetAtTime(level, at(), 0.15);
+      if (where) beds.rumble.pan.pan.setTargetAtTime(where.pan, at(), 0.15);
+    },
+    /** A steam exhaust beat, synced to the wheels by scene-audio. */
+    chuff(where, accent) {
+      return blip((c, out, n) => synth.chuff(c, out, n, accent), LEVEL.chuff, where);
+    },
+    /** A bogie over a rail joint. */
+    clack(where, speed) {
+      return blip((c, out, n) => synth.clack(c, out, n, 0.075 / Math.max(0.3, speed)), LEVEL.clack * Math.min(1, speed + 0.2), where);
+    },
+    /** The steam engine standing: it lets off steam. */
+    hiss(where) {
+      return blip(synth.hiss, LEVEL.chuff, where);
+    },
+    /** Station signals: 'gong' (1964 on), 'bell' (old station), 'doors', 'whistle' (conductor). */
+    signal(kind, where) {
+      if (kind === 'gong' && sound.station('gong', () => where)) return true;
+      if (kind === 'doors' && sound.station('doors', () => where)) return true;
+      const make = { gong: synth.gong, bell: synth.handBell, doors: synth.doorBeeps, whistle: synth.conductorWhistle }[kind];
+      return make ? blip(make, LEVEL.signal, where) : false;
+    },
+    thunder() {
+      return blip(synth.thunder, LEVEL.thunder, { gain: 1, pan: Math.random() * 1.2 - 0.6 });
+    },
+    /** The recorded train braking into the station, following it. */
+    arrive(follow) {
+      return play('arrive', { follow });
+    },
+    /** The recorded train pulling out of the station, following it. */
+    depart(follow) {
+      return play('depart', { follow });
     },
     setMuted(value) {
       muted = Boolean(value);
@@ -176,7 +349,10 @@ export function createSound({
     setPresent(value) {
       present = Boolean(value);
       updateMaster(present ? FADE_S : 0.8);
-      if (present && ctx) startAmbience();
+      if (present && ctx) {
+        startAmbience();
+        startBeds();
+      }
     },
     /** Once per visit, as the railway first appears. */
     intro() {
@@ -188,7 +364,20 @@ export function createSound({
       return play('whistle', { follow });
     },
     pass(follow, era) {
-      return play('pass', { follow, rate: passRate(era) });
+      return era === 0 ? play('steamPass', { follow }) : play('pass', { follow, rate: passRate(era) });
+    },
+    /** A recorded station sound or voice: 'gong', 'doors', 'conductor', 'announceArrive', 'announceDepart'. */
+    station(name, follow) {
+      if (!buffers?.[name]) return false;
+      if (VOICES.has(name) && voicePlaying()) return false; // one voice at a time
+      return play(name, { follow });
+    },
+    /** Every frame: the platform crowd. `where` from the station; `busy` 0 … 1 (people about). */
+    crowd(where, busy) {
+      if (!beds?.crowd) return;
+      const level = where ? LEVEL.crowd * where.gain * busy : 0;
+      beds.crowd.gain.gain.setTargetAtTime(level, at(), 0.4);
+      if (where) beds.crowd.pan.pan.setTargetAtTime(where.pan, at(), 0.4);
     },
     car(follow) {
       return play('car', { follow });
@@ -207,6 +396,12 @@ export function createSound({
         voice.gain.gain.setTargetAtTime(level, at(), 0.1);
         voice.pan.pan.setTargetAtTime(where.pan, at(), 0.1);
       }
+    },
+    /** Fades out every playing one-shot of that name (e.g. 'pass' when the train brakes). */
+    stopSound(name, seconds = FADE_S) {
+      if (!ctx) return;
+      for (const voice of voices) if (voice.name === name) stop(voice, seconds);
+      for (const voice of voices) if (voice.name === name) voices.delete(voice); // no longer counts as loud
     },
     /** Era change, inspect mode, a new scene: the effects fade out (the ambience stays). */
     stopEffects(seconds = FADE_S) {

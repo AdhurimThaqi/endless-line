@@ -12,7 +12,7 @@
 // 'model-loaded' (bubbles) so era-mood gives its materials the era's colour mood.
 
 import { catenaryInEra, clearableForMast, rank, shownInEra } from '../scenery/era-scenery.js';
-import { LANDMARKS, clearedByLandmark, landmarkShown, pinOfEra } from '../scenery/landmarks.js';
+import { LANDMARKS, STATION_AT, clearedByLandmark, landmarkShown, pinOfEra } from '../scenery/landmarks.js';
 import { buildLandmark } from '../scenery/landmark-meshes.js';
 import { mastSpots, wirePoints } from '../track/catenary.js';
 import { DEFAULT_TRAIN_SCALE } from '../train-scale.js';
@@ -43,6 +43,9 @@ export function registerTrackScenery(AFRAME) {
       this.items = []; // { object, base: Vector3, value, target, wait, delay, name, at?, landmark?, rise? }
       this.catenary = null;
       this.seconds = 0;
+      // What the station passengers see of the train: its stop phase and, while it stands, its doors.
+      this.live = { phase: 'run' };
+      this.stopU = null; // share of the loop beside the station
       if (!this.data.src) return;
       new THREE.GLTFLoader().loadAsync(this.data.src).then(
         (gltf) => {
@@ -59,6 +62,28 @@ export function registerTrackScenery(AFRAME) {
     update(old) {
       if (old.era === undefined || old.era === this.data.era) return;
       this.retarget(false);
+      this.applyStop();
+    },
+
+    /** The train stops at the station in every era but 1919: the Krokodil pulls freight through. */
+    applyStop() {
+      const train = this.el.sceneEl?.querySelector('#train')?.components['era-train'];
+      if (!train || this.stopU === null) return;
+      const stops = this.data.era !== 1 && !new URLSearchParams(window.location.search).has('nostop');
+      train.setStop(stops ? this.stopU : null);
+    },
+
+    /** Finds the stop beside the station once the track is known, and follows the train there. */
+    followStation() {
+      const train = this.el.sceneEl?.querySelector('#train')?.components['era-train'];
+      const curve = train?.curve();
+      if (!curve) return;
+      if (this.stopU === null) this.stopU = nearestU(curve, STATION_AT);
+      if (!this.stopApplied) {
+        this.stopApplied = true;
+        this.applyStop();
+      }
+      this.live.phase = train.station.phase;
     },
 
     remove() {
@@ -95,6 +120,9 @@ export function registerTrackScenery(AFRAME) {
       });
 
       if (curve && railTop !== undefined) this.buildCatenary(curve, railTop);
+      this.curve = curve;
+      this.railTop = railTop;
+      if (curve) this.stopU = nearestU(curve, STATION_AT);
       this.buildLandmarks();
       this.retarget(true);
     },
@@ -102,7 +130,7 @@ export function registerTrackScenery(AFRAME) {
     /** The landmarks of every era, standing on the island's surface. */
     buildLandmarks() {
       const ground = groundHeight(THREE, this.model);
-      const context = { ground, landmarks: LANDMARKS };
+      const context = { ground, landmarks: LANDMARKS, live: this.live, wire: this.wirePoints, curve: this.curve, stopU: this.stopU, railTop: this.railTop };
       LANDMARKS.forEach((landmark, i) => {
         const built = buildLandmark(THREE, landmark, context);
         const { group } = built;
@@ -165,6 +193,7 @@ export function registerTrackScenery(AFRAME) {
 
       const wireMaterial = new THREE.LineBasicMaterial({ color: '#2b2f33', transparent: true });
       const points = wirePoints(curve, size).map(([x, y, z]) => new THREE.Vector3(x, y, z));
+      this.wirePoints = points; // the track's own space is the island's (the masts stand in it)
       const wire = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(points), wireMaterial);
       wire.name = 'contact-wire';
       group.add(wire);
@@ -258,6 +287,7 @@ export function registerTrackScenery(AFRAME) {
       }
       const step = dt / GROW_MS;
       this.seconds += dt / 1000;
+      if (this.model) this.followStation();
       for (const item of this.items) {
         if (item.animate && item.object.visible) item.animate(this.seconds);
         if (item.value === item.target) continue;
@@ -329,6 +359,18 @@ function boxInModel(THREE, object, model) {
  * Height of the island's surface at (x, z) in the model's space, found by casting a ray down
  * onto the island and hills; 0 where there is none.
  */
+/** Share of the loop where the track passes nearest to an [x, z] point. */
+function nearestU(curve, [x, z]) {
+  let best = Infinity;
+  let u = 0;
+  for (let i = 0; i < 720; i++) {
+    const p = curve.pointAt(i / 720);
+    const d = Math.hypot(p[0] - x, p[2] - z);
+    if (d < best) [best, u] = [d, i / 720];
+  }
+  return u;
+}
+
 function groundHeight(THREE, model) {
   const surfaces = [];
   model.traverse((node) => {

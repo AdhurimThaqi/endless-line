@@ -2,6 +2,7 @@
 import { assetUrl } from './asset-urls.js';
 import { registerDragOrbit } from './components/drag-orbit.js';
 import { registerEraMood } from './components/era-mood.js';
+import { WEATHERS, registerWeather } from './components/weather.js';
 import { registerTrack } from './components/track.js';
 import { registerTrackScenery } from './components/track-scenery.js';
 import { registerEraTrain } from './components/era-train.js';
@@ -124,6 +125,60 @@ sound.onMuteChange(showMute);
 soundButton.addEventListener('click', () => {
   sound.unlock();
   sound.setMuted(!sound.muted);
+});
+
+// Weather (15.12.2026): a small menu above the button; the button shows the current weather.
+let weather = WEATHERS.includes(new URLSearchParams(location.search).get('weather')) ? new URLSearchParams(location.search).get('weather') : 'clear';
+const weatherButton = document.getElementById('weather-toggle');
+const weatherMenu = document.getElementById('weather-menu');
+const weatherOptions = [...weatherMenu.querySelectorAll('[data-weather]')];
+const WEATHER_NAMES = { clear: 'Clear', rain: 'Rain', snow: 'Snow', fog: 'Fog' };
+function showWeather() {
+  weatherButton.dataset.weather = weather;
+  weatherButton.setAttribute('aria-label', `Weather: ${WEATHER_NAMES[weather]}`);
+  for (const option of weatherOptions) {
+    const on = option.dataset.weather === weather;
+    option.setAttribute('aria-checked', String(on));
+    option.tabIndex = on ? 0 : -1;
+  }
+}
+function setWeatherMenu(open) {
+  weatherMenu.hidden = !open;
+  weatherButton.setAttribute('aria-expanded', String(open));
+  if (open) weatherOptions.find((o) => o.dataset.weather === weather)?.focus();
+}
+function setWeather(mode) {
+  weather = mode;
+  showWeather();
+  scene?.setAttribute('weather', 'mode', mode);
+  sound.setWeather(mode);
+}
+showWeather();
+sound.setWeather(weather);
+weatherButton.addEventListener('click', () => setWeatherMenu(weatherMenu.hidden));
+weatherOptions.forEach((option, i) => {
+  option.addEventListener('click', () => {
+    sound.unlock();
+    setWeather(option.dataset.weather);
+    setWeatherMenu(false);
+    weatherButton.focus();
+  });
+  option.addEventListener('keydown', (event) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    if (step) {
+      event.preventDefault();
+      weatherOptions[(i + step + weatherOptions.length) % weatherOptions.length].focus();
+    }
+  });
+});
+document.addEventListener('pointerdown', (event) => {
+  if (!weatherMenu.hidden && !weatherMenu.contains(event.target) && !weatherButton.contains(event.target)) setWeatherMenu(false);
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !weatherMenu.hidden) {
+    setWeatherMenu(false);
+    weatherButton.focus();
+  }
 });
 
 // Back gesture (Android) while the card is open closes the card. Before, it left the app,
@@ -310,10 +365,12 @@ async function prepare(mode) {
     targetUrl: mode === 'ar' ? assetUrl(TARGET.mind) : undefined,
     trackingFilter: readTrackingFilter(location.search),
     trainScale: readTrainScale(location.search),
+    weather,
     onProgress: (fraction) => setProgress('train', fraction),
   });
   watchTrain(scene);
   watchTaps(scene);
+  scene.addEventListener('weather-thunder', () => sound.thunder());
   setReady(true);
 }
 
@@ -418,6 +475,7 @@ async function boot() {
     registerTrackScenery(window.AFRAME);
     registerEraTrain(window.AFRAME);
     registerEraMood(window.AFRAME);
+    registerWeather(window.AFRAME);
     await prepare(support.mode === 'ar' ? 'ar' : 'fallback');
     sound.preload(); // fetched now, played once the user has tapped
   } catch (error) {

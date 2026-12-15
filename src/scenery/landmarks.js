@@ -25,6 +25,20 @@
  */
 
 /** @type {Landmark[]} */
+/** Where the station stands; the train stops beside it (src/components/era-train.js setStop). */
+export const STATION_AT = [0.25, 0.222];
+
+/** Two villagers along the lake: in front of it and by the church. */
+function villagers(name, from, until, clothes) {
+  return [
+    {
+      id: `walkers-${name}`, kind: 'walkers', from, until, clothes, at: [0.24, 0.11], clear: 0,
+      paths: [[[0.19, 0.112], [0.31, 0.106]], [[0.158, -0.074], [0.29, -0.083]]],
+      people: [[0, 0], [1, 0.35], [1, 0.8]],
+    },
+  ];
+}
+
 export const LANDMARKS = [
   { id: 'station-old', kind: 'station-old', from: 0, until: 2, at: [0.25, 0.222], clear: 0.05 },
   { id: 'water-tower', kind: 'water-tower', from: 0, until: 1, at: [0.13, 0.215], clear: 0.03 },
@@ -59,6 +73,17 @@ export const LANDMARKS = [
       [0.305, -0.27, 0.11, 0.055, 0.8], [0.39, -0.262, 0.077, 0.045, 0.5],
     ],
   },
+  // People: villagers walking about (clothes of their time), and passengers at the station who
+  // board when the train stops (src/scenery/people.js). Paths are [x, z] points in open ground.
+  ...villagers('old', 0, 1, 0),
+  ...villagers('mid', 2, 2, 2),
+  ...villagers('new', 3, 4, 3),
+  { id: 'farmer', kind: 'walkers', from: 0, until: 2, clothes: 0, at: [0.072, 0.15], clear: 0, paths: [[[0.072, 0.13], [0.072, 0.171]]], people: [[0, 0.3]] },
+  { id: 'town', kind: 'walkers', from: 3, clothes: 4, at: [-0.25, 0], clear: 0, paths: [[[-0.35, 0.002], [-0.16, 0.006]]], people: [[0, 0.1], [0, 0.55]] },
+  { id: 'kids', kind: 'walkers', from: 4, clothes: 4, at: [-0.255, 0.014], clear: 0, paths: [[[-0.272, 0.006], [-0.24, 0.024]]], people: [[0, 0, true], [0, 0.5, true]], speed: 0.016, pause: 0.6 },
+  { id: 'passengers-old', kind: 'passengers', from: 0, until: 1, clothes: 0, at: STATION_AT, clear: 0 },
+  { id: 'passengers-mid', kind: 'passengers', from: 2, until: 2, clothes: 2, at: STATION_AT, clear: 0 },
+  { id: 'passengers-new', kind: 'passengers', from: 3, clothes: 4, at: STATION_AT, clear: 0 },
   { id: 'meadow', kind: 'meadow', from: 0, until: 1, at: [0.452, 0.125], clear: 0.068 },
   { id: 'boat-row', kind: 'boat', from: 0, until: 2, at: [0.245, -0.005], clear: 0 },
   { id: 'boat-sail', kind: 'boat', from: 3, at: [0.245, -0.005], clear: 0 },
@@ -81,8 +106,8 @@ export const PINS = [
   },
   {
     landmark: 'power-plant',
-    title: 'Water replaces coal',
-    text: 'In 1920 the Gotthard line went electric, powered by SBB’s own hydropower plant at Ritom.',
+    title: 'Water drives the train',
+    text: 'Water from a mountain lake rushes down the pipe and spins turbines. From 1920 their power ran the Gotthard line through the overhead wire.',
   },
   {
     landmark: 'road',

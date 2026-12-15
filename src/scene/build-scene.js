@@ -41,7 +41,7 @@ function buildContent({ scenery, era, trainScale }) {
  */
 export function buildScene({
   container, mode, models, moods, tones = [], scenery, era = 0, mood, targetUrl, trackingFilter = '',
-  trainScale = DEFAULT_TRAIN_SCALE, onProgress = () => {},
+  trainScale = DEFAULT_TRAIN_SCALE, onProgress = () => {}, weather = 'clear',
 }) {
   const trainUrl = models[era];
   // Only for the loading bar's progress events. era-train reads the same file from three.js's
@@ -67,6 +67,7 @@ export function buildScene({
     'loading-screen': 'enabled: false',
     'data-mode': mode,
     'era-mood': `saturation: ${mood.saturation}; tone: ${mood.tone ?? 1}; light: ${mood.light}`,
+    weather: `mode: ${weather}`,
   });
 
   if (mode === 'ar') {
