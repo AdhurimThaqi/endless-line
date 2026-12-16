@@ -22,8 +22,8 @@ const FIRST_ROAD_ERA = 2; // the road and its cars arrive in 1964
 // stop is reached (Play changes the era every 5 s; 1919 does not stop). The first comes soon.
 export const VOICE_EVERY_MS = 20000;
 const FIRST_VOICE_MS = 6000;
-/** The voice of an era: the conductor's call up to 1919, the loudspeaker from 1964. */
-export const voiceFor = (index) => (index >= 2 ? 'announceArrive' : 'conductor');
+/** The timed voices take turns, in every era: the conductor, then both announcements. */
+export const VOICE_TURNS = ['conductor', 'announceArrive', 'announceDepart'];
 
 /**
  * @param {{ sound: ReturnType<import('./sound.js').createSound>, getScene: () => any,
@@ -44,6 +44,7 @@ export function createSceneAudio({ sound, getScene, era, isQuiet, onVoice = () =
   let lastEra = null;
   let raf = 0;
   let lastVoice = 0; // performance.now() of the last voice that played
+  let turn = 0; // the next of VOICE_TURNS
   let frame = null; // this frame's view: see read()
   let track = null; // { curve, points: island-space samples }
   const pending = new Set(); // timers of station voices and signals still to come
@@ -67,6 +68,16 @@ export function createSceneAudio({ sound, getScene, era, isQuiet, onVoice = () =
 
   function tick() {
     raf = requestAnimationFrame(tick);
+    try {
+      update();
+    } catch (error) {
+      // One bad frame must never stop the sound (AR, 16.12.2026: it stopped every voice).
+      if (!tick.warned) console.warn('Scene sound skipped a frame', error);
+      tick.warned = true;
+    }
+  }
+
+  function update() {
     const scene = getScene();
     const trainEl = scene?.querySelector('#train');
     const train = trainEl?.components['era-train'];
@@ -111,7 +122,9 @@ export function createSceneAudio({ sound, getScene, era, isQuiet, onVoice = () =
     }
     // Not reached a stop for a while (Play, 1919): the era's voice plays anyway, also while a
     // new era's train is still pulling away.
-    if (shown && !isQuiet() && performance.now() - lastVoice > VOICE_EVERY_MS) say(voiceFor(index));
+    if (shown && !isQuiet() && performance.now() - lastVoice > VOICE_EVERY_MS && say(VOICE_TURNS[turn % VOICE_TURNS.length])) {
+      turn += 1;
+    }
     sound.frame(train.pace);
   }
 

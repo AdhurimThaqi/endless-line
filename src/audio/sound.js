@@ -177,7 +177,12 @@ export function createSound({
   const listeners = new Set();
 
   const at = () => ctx.currentTime;
+  /** Eases param towards value; a non-finite value (a bad frame in AR) is skipped, never thrown. */
+  function glide(param, value, seconds) {
+    if (Number.isFinite(value)) param.setTargetAtTime(value, at(), seconds);
+  }
   function ramp(param, value, seconds = FADE_S) {
+    if (!Number.isFinite(value)) return;
     param.cancelScheduledValues(at());
     param.setValueAtTime(param.value, at());
     param.linearRampToValueAtTime(value, at() + seconds);
@@ -387,8 +392,8 @@ export function createSound({
     rolling(where, speed) {
       if (!beds) return;
       const level = where ? LEVEL.rumble * where.gain * where.gain * Math.min(1, speed) * (loudPlaying() ? 0.45 : 1) : 0;
-      beds.rumble.gain.gain.setTargetAtTime(level, at(), 0.15);
-      if (where) beds.rumble.pan.pan.setTargetAtTime(where.pan, at(), 0.15);
+      glide(beds.rumble.gain.gain, level, 0.15);
+      if (where) glide(beds.rumble.pan.pan, where.pan, 0.15);
     },
     /** A steam exhaust beat, synced to the wheels by scene-audio. */
     chuff(where, accent) {
@@ -468,8 +473,8 @@ export function createSound({
     crowd(where, busy) {
       if (!beds?.crowd) return;
       const level = where ? LEVEL.crowd * where.gain * busy : 0;
-      beds.crowd.gain.gain.setTargetAtTime(level, at(), 0.4);
-      if (where) beds.crowd.pan.pan.setTargetAtTime(where.pan, at(), 0.4);
+      glide(beds.crowd.gain.gain, level, 0.4);
+      if (where) glide(beds.crowd.pan.pan, where.pan, 0.4);
     },
     car(follow) {
       return play('car', { follow });
@@ -485,8 +490,8 @@ export function createSound({
           continue;
         }
         const level = voice.base * where.gain * duck(voice) * (voice.name === 'pass' ? pace : 1);
-        voice.gain.gain.setTargetAtTime(level, at(), 0.1);
-        voice.pan.pan.setTargetAtTime(where.pan, at(), 0.1);
+        glide(voice.gain.gain, level, 0.1);
+        glide(voice.pan.pan, where.pan, 0.1);
       }
     },
     /** Fades out every playing one-shot of that name (e.g. 'pass' when the train brakes). */

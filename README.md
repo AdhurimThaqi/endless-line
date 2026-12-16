@@ -85,6 +85,7 @@ Legend: ✅ done · 🟡 in progress · ⏳ not started
 | Date | Milestone |
 |---|---|
 | 14.12.2026 | Phone test of the printed ticket and the landmarks; device test log on iPhone and Android |
+| 16.12.2026 | **Demo day fixes:** station voices on a timer (first after 6 s, then every 20 s, taking turns) that also play after scanning; sound on iPhones with the silent switch on; back to Scan after the train view in AR; "Tap" on the landmark pins and a "Tap the train" tag; an alpine backdrop behind the train |
 | 15.12.2026 | Feature freeze, backup video of AR, rehearsal |
 | 16.12.2026 | Demo station & oral report |
 

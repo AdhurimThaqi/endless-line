@@ -213,9 +213,13 @@
           </div>
         </div>
       </div>
+      <!-- Follows the train until it has been opened once (src/ui/train-tag.js) -->
+      <button id="train-tag" class="train-tag" type="button" aria-label="Tap the train to look closer" hidden>
+        <span class="train-tag-ring" aria-hidden="true"></span>Tap the train
+      </button>
       <!-- The landmark of the current era: a pin that follows it, tap for a fact (src/ui/landmark-pin.js) -->
       <button id="landmark-pin" class="landmark-pin" type="button" aria-expanded="false" aria-controls="landmark-bubble" hidden>
-        <span class="landmark-pin-body"><span class="landmark-pin-dot" aria-hidden="true"></span><span class="landmark-pin-label"></span></span>
+        <span class="landmark-pin-body"><span class="landmark-pin-dot" aria-hidden="true"></span><span class="landmark-pin-label"></span><span class="landmark-pin-tap" aria-hidden="true">Tap</span></span>
       </button>
       <div id="landmark-bubble" class="landmark-bubble" role="status" hidden>
         <p class="landmark-bubble-title"></p>

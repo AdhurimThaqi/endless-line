@@ -1,5 +1,5 @@
-// The studio backdrop behind the train in inspect mode: a dark gradient with a soft light
-// behind the train, in a colour per era (lamp-light for the old engines, cool daylight today).
+// The backdrop behind the train in inspect mode: an alpine evening (sky, two low-poly mountain
+// ranges with snow, mist on the horizon; 16.12.2026) with a soft light behind the train, in a colour per era (lamp-light for the old engines, cool daylight today).
 // The era's colour mood is applied too, so 1902 is black and white, 1919 sepia.
 //
 // It covers the island while it fades in. It is drawn after the island and before the train
@@ -55,12 +55,33 @@ const FRAGMENT = `
   uniform vec3 glow;
   uniform float opacity;
   varying vec3 vDir;
+  // A triangle wave: straight ridges and slopes, low-poly like the island.
+  float tri(float x) { return abs(fract(x) - 0.5) * 2.0; }
   void main() {
     vec3 dir = normalize(vDir);
-    vec3 col = mix(bottom, top, smoothstep(-0.7, 0.6, dir.y));
-    // Soft light behind the train (straight ahead, slightly up) and a fainter, wider halo.
+    float az = atan(dir.x, -dir.z); // 0 straight ahead
+    float y = dir.y;
+    // Sky: lit near the horizon, the era's dark colour overhead.
+    vec3 horizon = mix(bottom, glow, 0.32);
+    vec3 col = mix(horizon, top, smoothstep(0.0, 0.75, y));
     float ahead = max(dot(dir, normalize(vec3(0.0, 0.08, -1.0))), 0.0);
-    col += glow * (0.16 * pow(ahead, 40.0) + 0.035 * pow(ahead, 8.0));
+    col += glow * (0.12 * pow(ahead, 40.0) + 0.03 * pow(ahead, 8.0));
+    // Far range (demo day 16.12.2026): faceted peaks with snow caps, hazy with distance.
+    float fu = az * 2.4 + 0.3;
+    float far = 0.05 + 0.13 * tri(fu) + 0.04 * tri(az * 6.1 + 0.2);
+    if (y < far) {
+      vec3 rock = mix(horizon, top, 0.5) * (fract(fu) < 0.5 ? 1.12 : 0.88);
+      col = rock;
+      if (far > 0.12 && y > far - 0.022 - 0.018 * tri(az * 17.0)) col = mix(rock, glow, 0.55) + 0.12;
+    }
+    // Near range: darker, lower hills in front.
+    float nu = az * 3.5 + 0.6;
+    float near = 0.01 + 0.05 * tri(nu) + 0.02 * tri(az * 8.3 + 0.2);
+    if (y < near) col = mix(bottom, top, 0.5) * (fract(nu) < 0.5 ? 1.1 : 0.9);
+    // The valley floor fades into the dark below the podium.
+    if (y < 0.0) col = mix(bottom, mix(bottom, top, 0.5), smoothstep(-0.45, 0.0, y));
+    // Mist along the horizon.
+    col = mix(col, horizon, 0.4 * exp(-abs(y - 0.01) * 22.0));
     gl_FragColor = vec4(col, opacity);
     #include <colorspace_fragment>
   }`;

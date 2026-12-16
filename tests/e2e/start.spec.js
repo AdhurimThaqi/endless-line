@@ -443,7 +443,7 @@ test.describe('Scenery around the track', () => {
     // All eras' landmarks together (one era's set shows at a time): road and verges, fences and
     // cows (14.12.2026); people and the raised station platforms (15.12.2026); rounder people
     // (about 250 triangles each), footpaths, supermarket, bus stop and cyclists (15.12.2026, later).
-    expect(s.landmarkTriangles).toBeLessThanOrEqual(22_000);
+    expect(s.landmarkTriangles).toBeLessThanOrEqual(23_000); // 16.12.2026: the mountains are two massifs now
     expect(s.hasTrack).toBe(false); // the track is built in code
     // Centred on the ticket.
     expect(Math.abs(s.centre[0])).toBeLessThan(0.05);
@@ -1073,7 +1073,7 @@ test('landmark pin: follows the era, a tap shows its fact, a tap elsewhere close
   const pin = page.locator('#landmark-pin .landmark-pin-body');
   const bubble = page.locator('#landmark-bubble');
   await expect(pin).toBeVisible(LOAD_TIMEOUT);
-  await expect(pin).toHaveText('Water stop');
+  await expect(pin.locator('.landmark-pin-label')).toHaveText('Water stop'); // plus a "Tap" chip (16.12.2026)
   const box = await pin.boundingBox();
   expect(box.height + 16).toBeGreaterThanOrEqual(44); // label plus its invisible tap margin
   await pin.click();
@@ -1083,7 +1083,7 @@ test('landmark pin: follows the era, a tap shows its fact, a tap elsewhere close
   await expect(bubble).toBeHidden();
 
   await page.locator('#timeline-slider').fill('2');
-  await expect(pin).toHaveText('The car arrives', LOAD_TIMEOUT);
+  await expect(pin.locator('.landmark-pin-label')).toHaveText('The car arrives', LOAD_TIMEOUT);
 
   // Not over the info card.
   await page.locator('#info-open').click();

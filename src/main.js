@@ -14,6 +14,7 @@ import { createEraState } from './state.js';
 import { createInfoCard } from './ui/info-card.js';
 import { createLandmarkPin } from './ui/landmark-pin.js';
 import { createInspectView } from './inspect/inspect-view.js';
+import { createTrainTag } from './ui/train-tag.js';
 import { isTap } from './inspect/view-limits.js';
 import { createTimeline } from './ui/timeline.js';
 import { createVoiceCaption } from './ui/voice-caption.js';
@@ -286,7 +287,15 @@ createLandmarkPin({
   blocked: () => card.isOpen || inspect.isOpen || Boolean(scanGuide.state) || hud.hidden,
 }).start();
 
+const trainTag = createTrainTag({
+  getScene: () => scene,
+  blocked: () => card.isOpen || inspect.isOpen || Boolean(scanGuide.state) || hud.hidden || document.getElementById('timeline').hidden,
+  onTap: () => inspect.open(),
+});
+trainTag.start();
+
 inspect.onOpen(() => {
+  trainTag.done();
   sound.stopEffects();
   sceneAudio.cancel(); // also hides a voice's caption
   timeline.stop();
@@ -295,10 +304,29 @@ inspect.onOpen(() => {
 });
 inspect.onClose(() => {
   hud.classList.remove('is-inspecting');
-  if (scene && !scanGuide.state) timeline.show(); // not while the AR ticket is lost
-  if (scene && !scanGuide.state) offerWeatherTip();
+  if (scene?.dataset.mode === 'ar') rescan();
+  else if (scene && !scanGuide.state) {
+    timeline.show();
+    offerWeatherTip();
+  }
   cameraShape?.check(); // the phone may have been turned while inspecting
 });
+
+/**
+ * AR, back from inspect (demo day 16.12.2026): the island stayed on screen at its old place.
+ * Back to Scan instead: MindAR forgets the ticket, the island hides, the scan guide shows, and
+ * the island returns when the ticket is found again.
+ */
+function rescan() {
+  const controller = scene.systems['mindar-image-system']?.controller;
+  for (const state of controller?.trackingStates ?? []) {
+    Object.assign(state, { showing: false, isTracking: false, currentModelViewTransform: null, trackCount: 0, trackMiss: 0 });
+    state.filter?.reset?.();
+  }
+  const target = scene.querySelector('[mindar-image-target]');
+  if (target) target.object3D.visible = false; // MindAR emits targetFound again when it sees it
+  trackingHint.ready();
+}
 document.getElementById('inspect-info').addEventListener('click', () => card.open());
 
 // One Escape handler for the whole HUD: the topmost layer closes first.

@@ -1687,3 +1687,104 @@ body.is-xr {
     animation: none;
   }
 }
+
+/* Tappable at a glance (demo day 16.12.2026): a red "Tap" chip in the landmark pin, and a
+   "Tap the train" tag that follows the train until it has been opened once. */
+.landmark-pin-tap {
+  margin-left: 2px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--main-text-color);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.landmark-pin.is-seen .landmark-pin-tap {
+  background: rgb(255 255 255 / 0.16);
+}
+
+.landmark-pin:not(.is-seen):not(.is-passing):not(.is-entering) .landmark-pin-body {
+  animation: tap-bob 2.4s ease-in-out infinite;
+}
+
+.train-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 14px 0 12px;
+  border: 1px solid rgb(255 255 255 / 0.22);
+  border-radius: 999px;
+  background: var(--main-text-color);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
+  color: #fff;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: auto;
+  will-change: transform;
+  translate: -50% -100%;
+  animation: tap-bob 2.4s ease-in-out infinite;
+}
+
+.train-tag[hidden] {
+  display: none;
+}
+
+/* The stem pointing down at the train. */
+.train-tag::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -5px;
+  width: 9px;
+  height: 9px;
+  background: var(--main-text-color);
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.train-tag-ring {
+  position: relative;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.train-tag-ring::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  animation: pin-pulse 1.8s ease-out infinite;
+}
+
+.hud.is-inspecting .train-tag,
+.hud.is-reading .train-tag {
+  display: none;
+}
+
+@keyframes tap-bob {
+  0%,
+  100% {
+    margin-top: 0;
+  }
+  50% {
+    margin-top: -4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .train-tag,
+  .train-tag-ring::after,
+  .landmark-pin:not(.is-seen):not(.is-passing):not(.is-entering) .landmark-pin-body {
+    animation: none;
+  }
+}

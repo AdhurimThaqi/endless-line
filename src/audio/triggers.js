@@ -11,8 +11,12 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
  * side: its camera-space x divided by the island's half width (-1 left … 1 right).
  */
 export function placeInMix(footDistance, { min, max }, side) {
-  const near = clamp((max - footDistance) / Math.max(1e-6, max - min), 0, 1);
-  return { near, gain: 0.35 + 0.65 * near, pan: clamp(side * 0.8, -0.8, 0.8) };
+  // AR, demo day 16.12.2026: while the island is still tiny (it grows out of the ticket) the
+  // numbers can be NaN. Then the middle of the mix, never NaN (Web Audio throws on it).
+  const raw = (max - footDistance) / Math.max(1e-6, max - min);
+  const near = Number.isFinite(raw) ? clamp(raw, 0, 1) : 0.5;
+  const pan = Number.isFinite(side) ? clamp(side * 0.8, -0.8, 0.8) : 0;
+  return { near, gain: 0.35 + 0.65 * near, pan };
 }
 
 /**
