@@ -91,7 +91,6 @@ Legend: ✅ done · 🟡 in progress · ⏳ not started
 
 Every push to `main` on GitHub ([AdhurimThaqi/endless-line](https://github.com/AdhurimThaqi/endless-line)) runs [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml): unit tests, production build, size budgets, then GitHub's Pages deployment (no `gh-pages` branch; `main` is the only branch). It updates about a minute after the push; the status is under **Actions** on GitHub.
 
-```
 
 ### GitLab Pages (members only)
 
@@ -166,3 +165,5 @@ tests/
 - whether the train is easy to see and tap;
 - whether tracking holds steady (once it's set up);
 - anything on the page you'd add or remove.
+
+```
