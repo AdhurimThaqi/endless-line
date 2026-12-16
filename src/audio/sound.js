@@ -498,7 +498,8 @@ export function createSound({
     /** Era change, inspect mode, a new scene: the effects fade out (the ambience stays). */
     stopEffects(seconds = FADE_S) {
       if (!ctx) return;
-      for (const voice of voices) stop(voice, seconds);
+      // A station voice already speaking finishes its sentence, also across an era change.
+      for (const voice of voices) if (!VOICES.has(voice.name)) stop(voice, seconds);
     },
     get playing() {
       return [...voices].map((v) => v.name);

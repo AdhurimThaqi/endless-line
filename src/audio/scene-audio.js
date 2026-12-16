@@ -18,6 +18,12 @@ const ANNOUNCE_BEFORE_STOP = 0.55;
 const HALF_WIDTH = 0.4; // the track's half width on the island, for left/right
 const SAMPLES = 32; // points along the track, for its nearest and farthest this frame
 const FIRST_ROAD_ERA = 2; // the road and its cars arrive in 1964
+// Demo day 16.12.2026: a voice at least this often while the train is in view, whether or not a
+// stop is reached (Play changes the era every 5 s; 1919 does not stop). The first comes soon.
+export const VOICE_EVERY_MS = 20000;
+const FIRST_VOICE_MS = 6000;
+/** The voice of an era: the conductor's call up to 1919, the loudspeaker from 1964. */
+export const voiceFor = (index) => (index >= 2 ? 'announceArrive' : 'conductor');
 
 /**
  * @param {{ sound: ReturnType<import('./sound.js').createSound>, getScene: () => any,
@@ -37,6 +43,7 @@ export function createSceneAudio({ sound, getScene, era, isQuiet, onVoice = () =
   const cars = new WeakMap(); // vehicle → its own approach trigger
   let lastEra = null;
   let raf = 0;
+  let lastVoice = 0; // performance.now() of the last voice that played
   let frame = null; // this frame's view: see read()
   let track = null; // { curve, points: island-space samples }
   const pending = new Set(); // timers of station voices and signals still to come
@@ -49,9 +56,12 @@ export function createSceneAudio({ sound, getScene, era, isQuiet, onVoice = () =
     }, ms);
     pending.add(id);
   }
-  function cancel() {
+  function clearPending() {
     for (const id of pending) clearTimeout(id);
     pending.clear();
+  }
+  function cancel() {
+    clearPending();
     onVoice(null, 0); // and the caption of a voice already playing
   }
 
@@ -68,8 +78,8 @@ export function createSceneAudio({ sound, getScene, era, isQuiet, onVoice = () =
     if (index !== lastEra) {
       // Another train: its sounds stop; the triggers start over.
       if (lastEra !== null) {
-        sound.stopEffects();
-        cancel(); // nothing of the old train's stop may still come
+        sound.stopEffects(); // (a voice already speaking finishes)
+        clearPending(); // nothing of the old train's stop may still come
       }
       lastEra = index;
       approach.reset();
@@ -99,6 +109,9 @@ export function createSceneAudio({ sound, getScene, era, isQuiet, onVoice = () =
       sound.crowd(null, 0);
       if (!shown) approach.reset();
     }
+    // Not reached a stop for a while (Play, 1919): the era's voice plays anyway, also while a
+    // new era's train is still pulling away.
+    if (shown && !isQuiet() && performance.now() - lastVoice > VOICE_EVERY_MS) say(voiceFor(index));
     sound.frame(train.pace);
   }
 
@@ -155,24 +168,26 @@ export function createSceneAudio({ sound, getScene, era, isQuiet, onVoice = () =
       if (ahead > ANNOUNCE_BEFORE_STOP + 0.05) announced = false;
       return;
     }
-    if (announced || index < 2) return;
+    if (announced) return;
     announced = true;
+    if (index < 2) {
+      say('conductor'); // 1902: the conductor calls before the train pulls in
+      return;
+    }
     sound.signal('gong', frame.mix(stationPoint()));
-    later(() => era() === index && !isQuiet() && say('announceArrive'), 2200);
+    lastVoice = performance.now(); // the announcement follows the gong
+    later(() => !isQuiet() && say('announceArrive'), 2200);
   }
 
   /** A station voice over the loudspeakers; its caption shows while it plays. */
   function say(name) {
-    const played = sound.station(name, publicAddress);
-    if (played) onVoice(name, sound.duration(name));
+    // Not tied to the train or the era: once it starts, it finishes (only mute or leaving stop it).
+    const played = sound.station(name, null);
+    if (played) {
+      lastVoice = performance.now();
+      onVoice(name, sound.duration(name));
+    }
     return played;
-  }
-
-  /** Station announcements come over loudspeakers: heard everywhere, from the station's side. */
-  function publicAddress() {
-    if (!frame || isQuiet()) return null;
-    const at = frame.mix(stationPoint());
-    return { gain: 0.85 + 0.15 * at.gain, pan: at.pan * 0.4 };
   }
 
   /** Steam beats (1902) or rail-joint clacks (later), counted along the distance travelled. */
@@ -219,11 +234,8 @@ export function createSceneAudio({ sound, getScene, era, isQuiet, onVoice = () =
         sound.hiss(frame?.mix(frame.train));
         sound.signal('bell', station());
       }
-      // Phone test 15.12.2026: the voices were missed. Each stop now has one as the train stands:
-      // the conductor's "Einsteigen!" up to 1964, "please board" from 1992.
-      const voice = index >= 3 ? 'announceDepart' : 'conductor';
-      // (1902: after the hiss and the bell have died down.)
-      later(() => active() && era() === index && say(voice), index >= 3 ? 1400 : 2400);
+      // From 1992 "please board" as the train stands (earlier eras: the conductor at the doors).
+      if (index >= 3) later(() => !isQuiet() && say('announceDepart'), 1400);
     });
     trainEl.addEventListener('train-closing', () => {
       if (!active()) return;
@@ -272,7 +284,10 @@ export function createSceneAudio({ sound, getScene, era, isQuiet, onVoice = () =
 
   return {
     start() {
-      if (!raf) raf = requestAnimationFrame(tick);
+      if (!raf) {
+        lastVoice = performance.now() - VOICE_EVERY_MS + FIRST_VOICE_MS;
+        raf = requestAnimationFrame(tick);
+      }
     },
     stop() {
       cancelAnimationFrame(raf);
