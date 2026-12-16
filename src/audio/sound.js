@@ -88,6 +88,63 @@ const FADE_S = 0.5;
 /** Playback rate of the passing train per era: the Krokodil (1919) deeper and slower. */
 export const passRate = (index) => [1, 0.86, 0.94, 1, 1.05][index] ?? 1;
 
+/** decodeAudioData as a promise, also on older Safari (callback form only). */
+function decodeFile(ctx, data) {
+  return new Promise((resolve, reject) => {
+    const result = ctx.decodeAudioData(data, resolve, reject);
+    result?.then?.(resolve, reject);
+  });
+}
+
+let silentKeeper = null;
+/**
+ * iPhones mute web audio while the ring/silent switch is on silent. Asking for a 'playback'
+ * audio session (iOS 17+), and on older iOS a looping silent <audio> started in the tap, make
+ * the sound play like a video's does: heard with the switch on silent.
+ */
+function playThroughSilentSwitch() {
+  try {
+    if (globalThis.navigator?.audioSession) globalThis.navigator.audioSession.type = 'playback';
+  } catch {
+    // not supported: the silent <audio> below does it
+  }
+  if (silentKeeper || typeof globalThis.Audio !== 'function' || typeof globalThis.Blob !== 'function') return;
+  try {
+    silentKeeper = new globalThis.Audio(URL.createObjectURL(silentWav()));
+    silentKeeper.loop = true;
+    silentKeeper.setAttribute?.('playsinline', '');
+    Promise.resolve(silentKeeper.play?.()).catch(() => {});
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) silentKeeper.pause?.();
+      else Promise.resolve(silentKeeper.play?.()).catch(() => {});
+    });
+  } catch {
+    // no <audio>: nothing to do
+  }
+}
+
+/** Half a second of silence as a WAV file (8 kHz, 8 bit, mono). */
+function silentWav() {
+  const samples = 4000;
+  const bytes = new Uint8Array(44 + samples);
+  const view = new DataView(bytes.buffer);
+  const text = (at, value) => [...value].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
+  text(0, 'RIFF');
+  view.setUint32(4, 36 + samples, true);
+  text(8, 'WAVEfmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, 1, true); // mono
+  view.setUint32(24, 8000, true);
+  view.setUint32(28, 8000, true);
+  view.setUint16(32, 1, true);
+  view.setUint16(34, 8, true);
+  text(36, 'data');
+  view.setUint32(40, samples, true);
+  bytes.fill(128, 44); // 8-bit silence is the middle value
+  return new Blob([bytes], { type: 'audio/wav' });
+}
+
 export function readMuted(storage) {
   try {
     return storage?.getItem(MUTE_KEY) === '1';
@@ -126,6 +183,9 @@ export function createSound({
     param.linearRampToValueAtTime(value, at() + seconds);
   }
   const audible = () => !muted && present && !document.hidden;
+  function wake() {
+    if (ctx && ctx.state !== 'running' && !document.hidden) Promise.resolve(ctx.resume?.()).catch(() => {});
+  }
 
   function updateMaster(seconds) {
     if (master) ramp(master.gain, audible() ? 1 : 0, seconds);
@@ -133,9 +193,16 @@ export function createSound({
 
   async function decode() {
     const entries = await Promise.all(
-      Object.entries(sound.preload()).map(async ([name, file]) => [name, await ctx.decodeAudioData((await file).slice(0))]),
+      Object.entries(sound.preload()).map(async ([name, file]) => {
+        try {
+          return [name, await decodeFile(ctx, (await file).slice(0))];
+        } catch (error) {
+          console.warn('Sound not loaded:', name, error); // one bad file must not silence the rest
+          return [name, null];
+        }
+      }),
     );
-    buffers = Object.fromEntries(entries);
+    buffers = Object.fromEntries(entries.filter(([, buffer]) => buffer));
     if (present) startAmbience();
     startCrowd();
   }
@@ -195,7 +262,7 @@ export function createSound({
   }
 
   function startAmbience() {
-    if (!buffers || ambience) return;
+    if (!buffers?.ambience || ambience) return;
     const source = ctx.createBufferSource();
     source.buffer = buffers.ambience;
     source.loop = true; // the file is crossfaded into itself: no seam
@@ -216,7 +283,7 @@ export function createSound({
    * moves with what makes it. Returns false when it did not play.
    */
   function play(name, { gain = 1, pan = 0, rate = 1, follow = null } = {}) {
-    if (!buffers || !audible()) return false;
+    if (!buffers?.[name] || !audible()) return false;
     if (LOUD.has(name) && loudPlaying()) return false; // never two loud sounds at once
     if (name === 'car' && [...voices].some((v) => v.name === 'car')) return false; // one car at a time
     const source = ctx.createBufferSource();
@@ -279,6 +346,7 @@ export function createSound({
     /** In the tap that starts AR or the 3D view: browsers (iOS above all) only allow audio then. */
     unlock() {
       if (!AudioContextImpl) return;
+      playThroughSilentSwitch();
       if (!ctx) {
         ctx = new AudioContextImpl();
         master = ctx.createGain();
@@ -290,11 +358,17 @@ export function createSound({
         // Nothing plays with the app in the background or the phone locked.
         document.addEventListener('visibilitychange', () => {
           if (document.hidden) ctx.suspend();
-          else ctx.resume();
+          else wake();
           updateMaster(0.3);
         });
+        // iOS can pause the audio when the camera starts or a call comes in ('interrupted'),
+        // and only lets it run again in a tap: try again on every touch while it is not running.
+        ctx.addEventListener?.('statechange', () => {
+          if (ctx.state === 'interrupted' && !document.hidden) wake();
+        });
+        for (const type of ['pointerdown', 'touchend', 'click']) document.addEventListener(type, wake, true);
       }
-      ctx.resume();
+      wake();
       startBeds();
       updateMaster(FADE_S);
     },
