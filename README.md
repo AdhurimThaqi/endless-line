@@ -10,17 +10,17 @@ Open it on your phone (Chrome on Android, Safari on iPhone) and point the camera
 
 The GitLab Pages copy (https://im-tech-unfolded-559919.pages.switch.ch/) only opens for signed-in project members.
 
-**Author:** Adhurim Thaqi · **Last updated:** 13.12.2026
+**Author:** Adhurim Thaqi · **Last updated:** 16.12.2026
 
 ---
 
-## Status at a glance (15.12.2026)
+## Status at a glance (16.12.2026)
 
 | | |
 |---|---|
-| **Working now** | Tracking of the illustrated ticket, ∞ track on a modelled island that grows with the era (a landmark per era, with a pin to tap for a fact), cows, a village house and mountains as on the ticket, a build-up on first sight, a station stop with passengers who board, villagers on gravel footpaths, a supermarket, bus stop and cyclists in the newer eras, weather (clear, rain, snow, fog) from a labelled button top right with a tip that points it out, station voices at every stop with captions, sound that follows the movement in the scene, timeline through 5 eras (one train each, 1902 black and white → colour), info card with checked train facts, inspect mode, scan guide, tap to focus in AR |
-| **In progress** | Phone tests of the station stop, weather and sound (device-testing.md) |
-| **Next up** | Feature freeze 15.12.2026, backup video, presentation on 16.12.2026 |
+| **Working now** | Tracking of the illustrated ticket, ∞ track on a modelled island that grows with the era (a landmark per era, with a pin to tap for a fact), cows, a village house and mountains as on the ticket, a build-up on first sight, a station stop with passengers who board, villagers on gravel footpaths, a supermarket, bus stop and cyclists in the newer eras, weather (clear, rain, snow, fog) from a labelled button top right with a tip that points it out, station voices with captions (on a timer and at the stop, also in AR), tap hints on the train and the landmark pins, sound that follows the movement in the scene, timeline through 5 eras (one train each, 1902 black and white → colour), info card with checked train facts, inspect mode with an alpine backdrop (back to Scan when closed in AR), scan guide, tap to focus in AR |
+| **In progress** | Nothing: feature-complete, tested on phones ([device test log](Documentation/device-testing.md)) |
+| **Next up** | Nothing: demo and oral report done on 16.12.2026 |
 | **Tracking library** | MindAR – final decision on 10.11.2026 (8th Wall was tested and dropped) |
 
 ## Features and progress
@@ -31,7 +31,7 @@ The features F1–F6 come from the [project proposal](Documentation/WebXR_Projec
 |---|---|---|---|
 | **F1** Loading screen | Logo, title and a "Loading trains… %" bar | 04.11.2026 | ✅ Done 04.11.2026 |
 | **F2** Start, errors, fallback | "Start AR" button, camera/offline error messages, "View in 3D" without a ticket | 04.11.2026 | ✅ Done 04.11.2026 |
-| **F3** Tracking & endless loop | Ticket is recognised, ∞ track appears, train loops endlessly | 18.11.2026 | ✅ Illustrated ticket since 13.12.2026 (measured: tracks when tilted, leaning in and in dim light); phone test of the print still open |
+| **F3** Tracking & endless loop | Ticket is recognised, ∞ track appears, train loops endlessly | 18.11.2026 | ✅ Illustrated ticket since 13.12.2026 (tracks when tilted, leaning in and in dim light; tested on phones with the print) |
 | **F4** Timeline | Slider through 5 eras: train, colour mood and year change | 25.11.2026 | ✅ Done 17.11.2026 (coupled train added the same day) |
 | **F5** Sound | Era sounds with crossfade, mute button | 02.12.2026 | ✅ Back 14.12.2026 with recorded clips, every sound triggered by movement in the scene; 15.12.2026: station stop, wheel beats, weather (the synthesised sound was dropped on 08.12.2026 for sounding artificial) |
 | **F6** Train info & polish | Tap the train for an info card, "Ride again", QR code on the ticket | 02.12.2026 | ✅ Info card with checked facts, "Ride again", inspect mode, QR code on the A4 page, landmark pins (13.12.2026) |
@@ -79,49 +79,9 @@ Legend: ✅ done · 🟡 in progress · ⏳ not started
 | 13.12.2026 | **New ticket and a valley that grows:** illustrated ticket as the only AR target; verified train facts; each era visibly changes the valley (station, water tower, hay meadow and rowing boat; hydropower plant; a road with cars between two tunnels, street lamps and a petrol station; apartment blocks, a modern station, a bus and a sailing boat; wind turbines, solar roofs, a playground, and the petrol station turned charging station), with a pin to tap for a short fact; info card says "Top speed in service" |
 | 14.12.2026 | **Sound and the ticket scene:** recorded sound (ambience, station, whistle, passing trains and cars, mute button); cows, a village house and snowy mountains as on the ticket; the island builds itself up on first sight; tunnels the cars drive into; PDF documentation |
 | 15.12.2026 | **A living valley:** the train stops at the station (a raised platform at the viaduct) every lap except the 1919 freight train; passengers board and get off; villagers walk by the lake, a farmer by the pasture, people and children in town; weather menu with rain (lightning and thunder), snow that settles on roofs and fields, and fog; the 1919 power plant shows water running down its pipe, a turbine wheel and power pulses into the overhead line; more train sound: steam chuffs and rail-joint clacks synced to the wheels, rolling rumble, braking and pulling out recorded at a real station, station gong, door beeps, conductor's whistle; after the first phone test: station announcements (ElevenLabs) timed to the approach and the stop, rounder people with umbrellas in the rain, footpaths without grass, a supermarket, bus stop and cyclists, a weather tip; after the second phone test: weather and sound moved to the top-right corner (the buttons covered the era label on small phones), a voice at every stop (the conductor's call in 1902 and 1964), captions while a voice plays |
-
-### What comes next
-
-| Date | Milestone |
-|---|---|
-| 14.12.2026 | Phone test of the printed ticket and the landmarks; device test log on iPhone and Android |
+| 15.12.2026 | **Phone tests and freeze:** printed ticket, landmarks, station stop, sound and weather tested on iPhone and Android ([device test log](Documentation/device-testing.md)); feature freeze, backup video of AR, rehearsal |
 | 16.12.2026 | **Demo day fixes:** station voices on a timer (first after 6 s, then every 20 s, taking turns) that also play after scanning; sound on iPhones with the silent switch on; back to Scan after the train view in AR; "Tap" on the landmark pins and a "Tap the train" tag; an alpine backdrop behind the train |
-| 15.12.2026 | Feature freeze, backup video of AR, rehearsal |
-| 16.12.2026 | Demo station & oral report |
-
-## Getting started
-
-Requires **Node.js 22** or newer.
-
-```bash
-npm install
-npm run dev
-```
-
-Then open the `https://localhost:5173/` URL shown in the terminal and accept the certificate warning.
-
-### Testing on a phone
-
-The camera only works over HTTPS, so the dev server uses a self-signed certificate.
-
-1. Connect the phone to the same Wi-Fi as the laptop.
-2. Run `npm run dev` and open the `Network: https://<laptop-IP>:5173/` URL on the phone.
-3. Accept the certificate warning once (iPhone: "Show Details" → "visit this website").
-4. Point the camera at the ticket: print `exports/Endless Line - A4.pdf` at 100 % on matte paper (rebuild it with `python scripts/make-ticket.py`).
-
-No card at hand? Tap **"No ticket? View in 3D"** on the start screen.
-
-## Scripts
-
-| Command | What it does |
-|---|---|
-| `npm run dev` | HTTPS dev server, reachable on the local network |
-| `npm run build` | Production build into `dist/` |
-| `npm run preview` | Serve the production build over HTTPS |
-| `npm test` | Unit tests (Vitest) |
-| `npm run test:e2e` | Browser tests in Chromium, Firefox and WebKit (Playwright) |
-| `npm run scenery` | Turn the Blender export (`exports/endless-line-track-scenery.glb`) into the app's scenery model |
-| `npm run check:size` | Check the build against the size budgets (trains ≤ 3 MB, each sound ≤ 300 KB, total ≤ 8 MB) |
+| 16.12.2026 | **Demo station and oral report** |
 
 ## Deployment
 
@@ -131,11 +91,6 @@ No card at hand? Tap **"No ticket? View in 3D"** on the start screen.
 
 Every push to `main` on GitHub ([AdhurimThaqi/endless-line](https://github.com/AdhurimThaqi/endless-line)) runs [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml): unit tests, production build, size budgets, then GitHub's Pages deployment (no `gh-pages` branch; `main` is the only branch). It updates about a minute after the push; the status is under **Actions** on GitHub.
 
-The repository has two remotes, so push to both:
-
-```bash
-git push origin main   # GitLab
-git push github main   # GitHub (redeploys the public site)
 ```
 
 ### GitLab Pages (members only)
@@ -146,16 +101,6 @@ Every push to `main` runs the pipeline in [`.gitlab-ci.yml`](.gitlab-ci.yml) (se
 2. **pages**: builds the site and publishes it on GitLab Pages (HTTPS, so the camera works on phones).
 
 **URL:** https://im-tech-unfolded-559919.pages.switch.ch/ (first deployed 10.11.2026; only signed-in project members can open it). It updates a few minutes after each push to `main`; the pipeline status is under **Build → Pipelines** in GitLab.
-
-## Built with
-
-- [A-Frame](https://aframe.io/) 1.6.0 – 3D scene in the browser
-- [MindAR](https://github.com/hiukim/mind-ar-js) 1.2.5 – image tracking of the ticket card
-- [Vite](https://vite.dev/) – dev server and build
-- Vitest and Playwright – tests
-- Blender – train models (GLB)
-- Sounds from [Pixabay](https://pixabay.com/) (free to use): countryside ambience by alex_jauk; electric train passing and train entering and leaving a station by freesound_community; train whistle by soundsgoodmusic; car pass by universfield. steam train by scottishperson; crowd, station chime and announcement header by freesound_community. Station announcements and the conductor's call: voices made with [ElevenLabs](https://elevenlabs.io/). Rain, wind, thunder and wheel beats are synthesised in the browser (`src/audio/synth.js`)
-- [Source Serif 4](https://github.com/adobe-fonts/source-serif) (years, headings) and [Source Sans 3](https://github.com/adobe-fonts/source-sans) (text) – self-hosted in `src/assets/fonts/`, SIL Open Font License
 
 ## How the trains are loaded
 
